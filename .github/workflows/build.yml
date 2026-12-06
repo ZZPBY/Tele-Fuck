@@ -104,9 +104,9 @@ jobs:
           $cert | ForEach-Object { $_.Line.Trim() }
           "" >> $env:GITHUB_STEP_SUMMARY
           "### 签名证书" >> $env:GITHUB_STEP_SUMMARY
-          "```" >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
           $cert | ForEach-Object { $_.Line.Trim() } | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
-          "```" >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
 
       - name: Show result
         shell: pwsh
@@ -115,7 +115,7 @@ jobs:
           Get-Content out/*.sha256
           $apk = Get-ChildItem out -Filter *.apk | Select-Object -First 1
           "### APK: $($apk.Name) ($([math]::Round($apk.Length/1KB,1)) KB)" >> $env:GITHUB_STEP_SUMMARY
-          Get-Content out/*.sha256 | ForEach-Object { "````$_````" } >> $env:GITHUB_STEP_SUMMARY
+          Get-Content out/*.sha256 | ForEach-Object { '```' + $_ + '```' } >> $env:GITHUB_STEP_SUMMARY
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
