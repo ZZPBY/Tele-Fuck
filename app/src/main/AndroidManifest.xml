@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.tele.fuck"
-    android:versionCode="7407926"
-    android:versionName="13.4.4-26">
+    android:versionCode="7407927"
+    android:versionName="2026.12.06.1">
 
     <uses-sdk
         android:minSdkVersion="26"

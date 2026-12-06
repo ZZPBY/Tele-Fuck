@@ -131,10 +131,10 @@ jobs:
         if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
-          $version = (Select-String -Path version.properties -Pattern "^telegramVersion=").Line.Split("=")[1].Trim()
-          $revision = (Select-String -Path version.properties -Pattern "^revision=").Line.Split("=")[1].Trim()
-          "VERSION=$version-$revision" >> $env:GITHUB_ENV
-          Write-Host "release tag / version = $version-$revision"
+          $version = (Select-String -Path version.properties -Pattern "^versionName=").Line.Split("=")[1].Trim()
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "RELEASE_TAG=v$version" >> $env:GITHUB_ENV
+          Write-Host "version = $version, tag = v$version"
 
       - name: Prepare release notes
         if: github.event_name != 'pull_request'
@@ -166,7 +166,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.VERSION }}
+          tag_name: ${{ env.RELEASE_TAG }}
           name: Tele-Fuck ${{ env.VERSION }}
           prerelease: false
           make_latest: true
@@ -179,4 +179,4 @@ jobs:
         if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
-          "发布 Release: **$env:VERSION**（tag 同名，已设为 Latest）" >> $env:GITHUB_STEP_SUMMARY
+          "发布 Release: **$env:RELEASE_TAG**（tag = v+版本号，已设为 Latest）" >> $env:GITHUB_STEP_SUMMARY

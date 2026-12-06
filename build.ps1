@@ -167,10 +167,11 @@ Require $libApi "libxposed API jar"
 $manifestText = [IO.File]::ReadAllText($manifestPath)
 
 # ---------------------------------------------------------------------------
-# Version: versionName = <highest supported Telegram version>-<revision>
-#          versionCode = telegramVersionCode * 100 + revision
+# Version: calendar scheme
+#   versionName = YYYY.MM.DD.XX   (release tag becomes vYYYY.MM.DD.XX)
+#   versionCode = explicit, must never decrease (YYMMDD*100+XX or last+1)
 # version.properties is the single source of truth; AndroidManifest.xml is
-# kept in sync automatically. Use -BumpRevision for module-only updates.
+# kept in sync automatically.
 # ---------------------------------------------------------------------------
 $versionPropertiesPath = Join-Path $root "version.properties"
 Require $versionPropertiesPath "version.properties"
@@ -183,7 +184,7 @@ foreach ($line in [IO.File]::ReadAllLines($versionPropertiesPath)) {
     if ($separator -lt 0) { continue }
     $versionProps[$trimmed.Substring(0, $separator).Trim()] = $trimmed.Substring($separator + 1).Trim()
 }
-foreach ($requiredKey in @("telegramVersion", "telegramVersionCode", "revision")) {
+foreach ($requiredKey in @("versionName", "versionCode")) {
     if (-not $versionProps.ContainsKey($requiredKey)) {
         Fail "version.properties missing '$requiredKey'"
     }
@@ -192,38 +193,37 @@ foreach ($requiredKey in @("telegramVersion", "telegramVersionCode", "revision")
     }
 }
 
-$revision = 0
-if (-not [int]::TryParse($versionProps["revision"], [ref]$revision) -or $revision -lt 1) {
-    Fail "version.properties revision must be an integer >= 1"
+$versionName = $versionProps["versionName"].Trim()
+if ($versionName -notmatch '^\d{4}\.\d{2}\.\d{2}\.\d+$') {
+    Fail "version.properties versionName must be calendar style YYYY.MM.DD.XX (got '$versionName')"
 }
-$telegramVersionCode = 0L
-if (-not [long]::TryParse($versionProps["telegramVersionCode"], [ref]$telegramVersionCode) -or $telegramVersionCode -le 0) {
-    Fail "version.properties telegramVersionCode must be a positive integer"
+$versionCode = 0
+if (-not [int]::TryParse($versionProps["versionCode"], [ref]$versionCode) -or $versionCode -le 0) {
+    Fail "version.properties versionCode must be a positive integer"
+}
+
+# 版本说明必须已经写进 CHANGELOG.md（标题与 versionName 一致）
+$changelogPath = Join-Path $root "CHANGELOG.md"
+if (Test-Path -LiteralPath $changelogPath) {
+    $changelogText = [IO.File]::ReadAllText($changelogPath)
+    if ($changelogText.IndexOf("## " + $versionName, [StringComparison]::Ordinal) -lt 0) {
+        Fail "CHANGELOG.md 缺少 '## $versionName' 段落：请先写好本版本的更新日志"
+    }
+} else {
+    Fail "CHANGELOG.md not found"
+}
+
+# 模块日志里显示的版本号也要一致（Version.MODULE_VERSION）
+$versionJavaPath = Join-Path $javaDir "com\tele\fuck\core\Version.java"
+if (Test-Path -LiteralPath $versionJavaPath) {
+    $versionJavaText = [IO.File]::ReadAllText($versionJavaPath)
+    if ($versionJavaText.IndexOf('"' + $versionName + '"', [StringComparison]::Ordinal) -lt 0) {
+        Fail "Version.java 的 MODULE_VERSION 与 versionName ($versionName) 不一致"
+    }
 }
 
 if ($BumpRevision) {
-    $revision++
-    $versionProps["revision"] = [string]$revision
-    $propertiesText = @(
-        "# Tele-Fuck module version (single source of truth).",
-        "# versionName = <telegramVersion>-<revision>",
-        "# versionCode = telegramVersionCode * 100 + revision",
-        ("telegramVersion=" + $versionProps["telegramVersion"]),
-        ("telegramVersionCode=" + $versionProps["telegramVersionCode"]),
-        ("revision=" + $revision)
-    ) -join "`r`n"
-    $propertiesText = $propertiesText + "`r`n"
-    [IO.File]::WriteAllText($versionPropertiesPath, $propertiesText, (New-Object Text.UTF8Encoding($false)))
-    if ([IO.File]::ReadAllText($versionPropertiesPath) -ne $propertiesText) {
-        Fail "failed to write version.properties"
-    }
-    Write-Host "    revision bumped to $revision" -ForegroundColor Yellow
-}
-
-$versionName = $versionProps["telegramVersion"] + "-" + $revision
-$versionCode = $telegramVersionCode * 100 + $revision
-if ($versionCode -gt [int]::MaxValue) {
-    Fail "computed versionCode overflow: $versionCode"
+    Fail "-BumpRevision 已废弃：版本号改为日历化 YYYY.MM.DD.XX，直接改 version.properties"
 }
 
 $syncedManifest = [regex]::Replace($manifestText, 'android:versionCode="\d+"', 'android:versionCode="' + $versionCode + '"')
