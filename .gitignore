@@ -1,0 +1,20 @@
+# build outputs
+build/
+out/
+
+# signing keys (never commit)
+keys/
+*.keystore
+*.jks
+
+# test compile output
+test/build-test/
+*.class
+*.iml
+.idea/
+local.properties
+.gradle/
+
+# temp files
+*.log
+*.tmp

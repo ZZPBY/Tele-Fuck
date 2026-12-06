@@ -1,0 +1,166 @@
+# 功能明细（43 项 = 41 个可见开关 + 2 个隐藏能力）
+
+每项一行：**锚点**是 Telegram 13.4.4 上实际 Hook 的位置（`类#方法`），
+**条数**是安装的锚点数量。所有 Hook 内部都用 `hooks.on(id)` 实时判断开关，关掉即等价原生行为。
+
+> 版本：模块 13.4.4-24，支持 Telegram **13.2.1 – 13.4.4**（无混淆构建）。
+> 锚点存在性逐版本核对见 [`VERSION-SUPPORT.md`](VERSION-SUPPORT.md)。
+
+## 1. 解锁与媒体（`GROUP_UNLOCK`）
+
+| 功能 | id | 默认 | 锚点 | 条数 |
+|---|---|---|---|---|
+| 本地会员 | `localTelegramPremium` | 开 | `UserConfig#isPremium` / `#getCurrentUser` / `#setCurrentUser` / `#checkPremiumSelf` / `#hasPremiumOnAccounts`、`MessagesController#premiumFeaturesBlocked` / `#premiumPurchaseBlocked` / `#isSponsoredDisabled` / `#isPremiumUser` / `#putUser(2,3)`、`StoriesController#isPremium(long)` | 12 |
+| 禁用安全窗口 | `disableSecurityWindows` | 开 | `Window#setFlags`、`Window#setAttributes`、`WindowManagerImpl#addView` / `#updateViewLayout`、`SurfaceView#setSecure` | 5 |
+| 禁用动态保存限制 | `disableStoriesSaveRestriction` | 开 | `PeerStoriesView#updatePosition`（after：`unsupported=false`、`allowShare=true`） | 1 |
+| 禁用打开对话限制 | `disableOpenDialogRestriction` | 开 | `MessagesController#getRestrictionReason`（恒 null，主机制）、`#checkCanOpenChat`、`#showCantOpenAlert`；`ChatActivity#onDialogDismiss`、`#didReceivedNotification` | 5 |
+| 解除复制和保存限制 | `disableCopyAndSaveRestriction` | 开 | `MessageObject#canForwardMessage`、`ChatActivity#hasSelectedNoforwardsMessage`、`SharedMediaLayout#hasNoforwardsMessage`、`MessagesController#isChatNoForwards`（全部重载）/ `#isPeerNoForwards` / `#isUserNoForwards`（全部重载）、`PhotoViewer#setIsAboutToSwitchToIndex`、`MessageObject` 构造器 | 8 |
+| 发送更大的图片 | `sendLargerImages` | 开 | `MediaController$MediaEditState#isHighQuality` → true、`SendMessagesHelper#generatePhotoSizes` 强制高质量 | 2 |
+| 始终显示私密媒体按钮 | `alwaysShowSecretMediaTimerButton` | 开 | `PhotoViewer#onPhotoShow(9 参)`（after：`captionEdit` 与 `topCaptionEdit` 都 `setTimerVisible(true,false)`） | 1 |
+| 自定义私密媒体删除时间 | `addSecretMediaCustomTimeOption` | 关 | `CaptionPhotoViewer` 构造器（after：重设 `timerButton` 监听，自建 1–60 秒输入） | 1 |
+
+**风险/边界**
+- 安全窗口：全局取消截图/录屏保护（Passcode、支付页也会放开），这是功能本意。
+- 打开对话限制：服务器封禁的内容仍打不开；`getRestrictionReason → null` 是主机制，因此没有重写
+  `openChatOrProfileWith`，避免二次导航。
+- 解除复制/保存：比参考实现多补了私聊（`isPeerNoForwards`/`isUserNoForwards`）与消息级
+  （`messageOwner.noforwards`）共 3 条，否则 13.4.4 的直接读字段路径会漏。**转发仍由服务器判定**。
+- 更大的图片：刻意没 Hook `AndroidUtilities#getPhotoSize(boolean)`（会连带 135 处缩略图按 2560 加载），
+  上限就是官方高质量档 2560px / JPEG99。
+- 私密媒体按钮：限定私聊（含密聊/机器人/收藏夹），群/频道保持原生。
+
+## 2. 消息与隐私（`GROUP_MESSAGE`）
+
+| 功能 | id | 默认 | 锚点 | 条数 |
+|---|---|---|---|---|
+| 禁止分享我的手机号码 | `disableAddContactShareMyPhoneNumber` | 开 | `ContactAddActivity#fillItems`（before：`checkShare=false`） | 1 |
+| 禁止 Telegram 检查更新 | `disableTelegramToCheckForUpdate` | 开 | `LaunchActivity#checkAppUpdate`、`SharedConfig#setNewAppVersionAvailable` / `#loadConfig`、`MainTabsActivity#updateLayout` / `#didReceivedNotification` | 5 |
+| 禁止双击表情回应 | `disableDoubleTapSelectReaction` | 开 | `ChatActivity#selectReaction`（`fromDoubleTap==true`）、`MessageObject#selectReaction` | 2 |
+| 同时删除对方消息 | `deleteMessagesOptionAlso` | 关 | `AlertsCreator#createDeleteMessagesAlert` + `AlertDialog$Builder#setView`（作用域内勾选复选框并置位） | 2 |
+| 隐藏代理赞助商 | `hideProxySponsor` | 开 | `MessagesController(int)` 构造器、`#checkPromoInfoInternal`、`#addDialogToItsFolder` | 3 |
+| 禁止跳转到下一个频道 | `disableJumpingToNextChannel` | 开 | `ChatActivity#animateToNextChat`、匿名 `GridLayoutManagerFixed#scrollVerticallyBy`（运行时枚举内部类，不写死 `$N`） | 2 |
+| 最近贴纸数量 | `customRecentStickersNumber` | 开 | `MessagesController(int)` 构造器、`#updateConfig`、`MediaDataController#getRecentStickers` | 3 |
+| 防撤回消息 | `blockRecallMessage` | 开 | `MessagesController#processUpdateArray`、`#deleteMessagesByPush`、`#checkDeletingTask`、`#processLoadedDeleteTask` | 4 |
+
+**风险/边界**
+- 检查更新：release 构建里 `checkAppUpdate` 本来就早退，收益主要在 beta/standalone。
+- 同时删除对方消息：改的是删除确认框里复选框的**默认勾选**；`View.mListenerInfo` 读不到监听器时
+  退回 `performClick()`，两路都失败则保持未勾选（宁可不生效也不误导）。
+- 防撤回：**最小可用版**——拦下 3 类删除更新 + 推送删除 + 自己的删除任务循环，消息在本地列表
+  不再消失，并**整条淡化 + 右下角标红「已删除」**（消息本体留在本地库里，重启不丢；记录清单也按账号落盘到 `TeleFuckData/blockrecall-a<账号>.tsv`）；无规则引擎、无记录页；`TL_updateDeleteScheduledMessages`
+  （删已排期消息）未拦；媒体清理任务（media=1）照常执行。
+- 最近贴纸数量：数量是类内常量 `COUNT=100`，显示与存储上限一起放开（默认硬上限是 20）。
+
+## 3. 时间与资料（`GROUP_TIME`）
+
+| 功能 | id | 默认 | 锚点 | 条数 |
+|---|---|---|---|---|
+| 其他用户订阅加入频道时间精确到秒 | `customFormatDateJoined` | 开 | `LocaleController#formatJoined(long)` | 1 |
+| 在对话中显示时间精确到秒 | `addSecondsToTime` | 开 | `ChatMessageCell#timeString(...)`（**13.2.1+**） | 1 |
+| 在浮动日期后附上具体时间 | `setCustomDateAndTime` | 开 | `ChatActionCell#setCustomDate(int,boolean,boolean)`（before：写 `customDate`/`customText` 后跳过原方法） | 1 |
+| 受限时间精确到秒 | `customFormatDateBan` | 开 | `LocaleController#formatDateForBan(long)` | 1 |
+| 最后上线时间精确到秒 | `customFormatDateOnline` | 开 | `LocaleController#formatDateOnline(long,boolean[])`（不动 `madeShorter` 出参） | 1 |
+| 在资料页显示 ID | `showIdInProfile` | 开 | `ProfileActivity#createView` / `#updateProfileData` / `#needLayout` | 3 |
+| 显示完整的个人简介以及信息 | `showFullBio` | 开 | `AboutLinkCell#checkTextLayout(int,boolean)`（强制展开，替换参考实现被 13.4.4 覆盖的写法） | 1 |
+| 显示用户名而非手机号码 | `showUsernameInsteadOfPhone` | 开 | `SettingsActivity#setInfo(TLRPC.User)`（设置页头部换 `@username`） | 1 |
+
+**风险/边界**
+- 5 个秒级功能各挂**互不相同**的出口，复用宿主自带的 `getFormatterDay()` / `getFormatterDayWithSeconds()`，
+  不自造 formatter；注入前先判「是否已带秒」，幂等。
+- 时间文本来自别的时间源（编辑时间、转发原始时间对不上）时**不改**，原样返回。
+- `formatDateForBan` 修正了参考实现复用「加入频道」模板的 bug。
+- 资料页 ID：只显示 `ID: <id>`，位置/透明度跟随 `onlineTextView` 实时计算；折叠进操作栏或搜索态时隐藏。
+
+## 4. 界面（`GROUP_UI`）
+
+| 功能 | id | 默认 | 锚点 | 条数 |
+|---|---|---|---|---|
+| 高亮显示管理员头衔 | `highLightAdminLabel` | 开 | `ChatMessageCell#drawNamesLayout(Canvas,float)`（before：按名字取色重建 `adminLayout`） | 1 |
+| 显示消息 ID | `showMessageId` | 开 | `ChatMessageCell#measureTime(MessageObject)`（after：追加到 `currentTimeString` 并补宽） | 1 |
+| 始终显示下载按钮 | `forceShowDownloadsButton` | 开 | `DialogsActivity#checkUi_itemDownloadsVisibility`（before：`downloadsItemVisible=true`） | 1 |
+| 禁止群组人数四舍五入 | `disableShortNumberFormat` | 开 | `LocaleController#formatShortNumber(int,int[])`（返回完整千分位并写回 `rounded[0]`） | 1 |
+| 禁用滑动回复时的震动反馈 | `plusDisableSwipeToReplyVibration` | 开 | `View#performHapticFeedback(int,int)`（命中 `(3,2)` 且接收者是聊天/会话列表时返回 false） | 1 |
+| 操作中禁用振动 | `disableActionsVibrations` | 关 | `View#performHapticFeedback(int,int)`（只拦 `(3,2)` 点击反馈） | 1 |
+| 禁用即时相机 | `hideInstantCamera` | 开 | `ChatAttachAlertPhotoLayout` 5 参构造器（`needCamera=false`） | 1 |
+| 禁用 录音/拍摄 按钮 | `disableAudioVideoButton` | 关 | `ChatActivityEnterView` 5 参构造器（宽高置 0 + GONE，**保留 parent**）、`#getSendButton` | 2 |
+
+**风险/边界**
+- 两条震动功能各自独立 hook id，共存不互斥；「滑动回复震动」覆盖聊天内左滑回复与会话列表下拉归档，
+  键盘点击/投票等其它 `(3,2)` 不动。
+- 禁用录音/拍摄按钮**不能** `removeView`：`ChatActivityEnterView` 里有两处
+  `audioVideoButtonContainer.getParent().requestDisallowInterceptTouchEvent(true)`，会 NPE；
+  所以用 0 尺寸 + GONE 保留 parent。
+- 禁止人数舍入：`1.2K` 全部变完整数字（阅读量/回复/投票也一起变），可能换行。
+
+## 5. 发送与输入（`GROUP_INPUT`）
+
+| 功能 | id | 默认 | 锚点 | 条数 |
+|---|---|---|---|---|
+| 加入聊天前确认 | `confirmBeforeJoinChat` | 关 | `MessagesController#addUserToChat(...)`（只对自己的加入请求弹窗，取消后回滚进度圈） | 1 |
+| 向下翻页前确认 | `confirmBeforeScrollDown` | 关 | `ChatActivity#onPageDownClicked()` | 1 |
+| 发送 GIF 或贴图前确认 | `confirmBeforeSendingGif` | 关 | `ChatActivityEnterView#onStickerSelected`、`#createEmojiView`（after 取 `emojiView.delegate` 再钩 `onGifSelected(7 参)`） | 2 |
+| 发送消息前确认 | `confirmBeforeSendingMessage` | 关 | `ChatActivityEnterView#sendMessageInternal(...,allowConfirm)`（只拦顶层发送） | 1 |
+| 发送 Bot 指令前确认 | `confirmBeforeSendingBotCommand` | 关 | `ChatActivityEnterView#setCommand(...)`（仅超级群、非长按） | 1 |
+| 发送语音/录像前确认 | `confirmBeforeSendingVoiceOrVideo` | 关 | `MediaController#stopRecording`（语音）、`InstantCameraView2#send`（录像，参考实现锚点在 13.4.4 已失效） | 2 |
+| 默认禁用链接预览 | `disableLinkPreviewByDefault` | 关 | `SendMessagesHelper#sendMessage(SendMessageParams)`（清 `searchLinks`/`webPage`/`mediaWebPage`）、`ChatActivityEnterView#setWebPage` | 2 |
+| 静音发送消息 | `silentSendMessage` | 关 | `ChatActivityEnterView#updateScheduleButton`（after：按会话显示静音按钮）+ `SendMessagesHelper#sendMessage`（`notify=false`） | 2 |
+| 默认静音发送消息 | `defaultSilentSendMessage` | 关 | `SendMessagesHelper#sendMessage(SendMessageParams)`（`notify=false`） | 1 |
+
+**风险/边界**
+- 确认弹窗统一走「before 拦下 → 弹 `AlertDialog.Builder` → 点确定后 `Invoker.Type.ORIGIN` 重放」；
+  弹窗失败（窗口 token 失效等）直接放行走原生，**绝不阻塞发送**。
+- 文案全用中文常量，不依赖宿主资源名（参考实现用的 `PageDown`/`SendCommand` 等资源名宿主里不存在）。
+- 「加入聊天」只覆盖 `addUserToChat`（底部 Join 按钮、资料页/共享媒体入口）；邀请链接走
+  `JoinGroupAlert` 原生确认页，不经此方法。
+- 贴纸在定时模式下放行（选完时间再确认）；录像与「发送消息前确认」同时开时，消息确认让位给录像确认。
+- 静音发送的状态存模块自己的 `Prefs`（`tf.silent.<dialogId>`），不写 Telegram 的 `silent_` pref
+  （EnterView 每次发送都会覆写它）。
+
+---
+
+## 6. 二维码（2 项，默认开启、不在设置页显示）
+
+这两项用 `Feature.hidden = true` 登记：仍然安装 Hook、也有偏好键与默认值，只是不占设置面板的一行。
+
+| 功能 | id | 默认 | 锚点 | 条数 |
+|---|---|---|---|---|
+| 登录界面 QR 登录 | `qrLoginInLoginScreen` | 开（隐藏） | `LoginActivity#createView(Context)` / `#setPage(int,boolean,Bundle,boolean)` / `#onResume` / `#onPause` / `#onFragmentDestroy`、`ApplicationLoader#processUpdate(int,TLRPC$Update)`（收到 `TL_updateLoginToken` 时重新 export）；另有 1 条**运行时**锚点：宿主的 `ActionBarMenuOnItemClick#onItemClick(int)` | 6 + 1 |
+| 扫码支持本地文件 | `qrScanFromLocalFile` | 开（隐藏） | `CameraScanActivity#createView(Context)`（before：`needGalleryButton=true`）、`CameraScanActivity#tryReadQr(byte[],Size,int,int,int,Bitmap)`（after：补回宿主在开启相册按钮后跳过的 `tg://login?token=` 校验） | 2 |
+
+**入口与弹窗（2026-12-06 对齐参考实现）**：登录页右上角 ⋮ 菜单里放「代理设置」「QR 登录」两项。
+13.4.4 的 `LoginActivity` 在 `createView` 里 `actionBar.setAddToContainer(false)` 且从不把它挂进布局，
+宿主登录页上**没有可见的 ActionBar**，所以模块先补挂一条透明/不可点击/无阴影的 ActionBar
+（避免挡住页面自己的返回箭头），再 `createMenu() → addItem(⋮) → addSubItem(...)`；
+点击由 `ActionBarMenuOnItemClick` 派发，id 用 `0x7F6A00xx` 避开宿主的 `done_button = 1`。
+弹窗是自绘圆角卡片：标题「QR 登录」+ 两行灰色说明（`使用其他设备扫描二维码即可登录` /
+`（设置 → 设备 → 添加设备）`）+ **居中带 Telegram 应用图标 logo 的二维码**
+（`TelegramQRCodeWriter#setCenterDrawable`，hints 与 Telegram 自己的 `QRCodeBottomSheet` 相同）
++ 底部「到期时间 m:ss」每秒刷新。
+
+**QR 登录的完整链路**（面板之外，纯运行时）：
+
+1. 登录页底部自绘一个「QR 登录」入口（只在手机号登录页显示，压在宿主数字键盘上方）；
+2. 点开 → `auth.exportLoginToken`（`api_id`/`api_hash` 取 `BuildVars`，`except_ids` 空表）
+   → 拿到 `token` + `expires` → `tg://login?token=<base64url>` → `TelegramQRCodeWriter.encode(512)`
+   生成二维码 → 自建 Dialog 显示；
+3. 每 3 秒 `auth.importLoginToken` 轮询；token 到期自动重新 export；
+4. 成功（响应带 `authorization`）→ 反射调宿主 `LoginActivity#onAuthSuccess(...)`，
+   由宿主自己走「存 user → 建会话 → 主界面」，模块不碰登录收尾逻辑；
+5. 响应带 `dc_id`（迁移）→ `setDefaultDatacenterId` 后在新 DC 重试一次；
+6. 开了两步验证（`SESSION_PASSWORD_NEEDED`）→ 只提示「请在已登录设备确认或改用手机号登录」，
+   **不实现 2FA**；
+7. `onPause` / `onFragmentDestroy` / 对话框关闭都会停轮询；所有异常只影响自己的 UI。
+
+**本地文件扫码**：宿主 `CameraScanActivity` 本来就有「选相册图片 → zxing 解码」的完整实现
+（`galleryButton` → `PhotoAlbumPickerActivity` → `tryReadQr`），只是 `needGalleryButton` 由调用方
+传参、扫码登录场景传的是 `false`。模块把它打开，并补回宿主因同一开关而跳过的 login token 校验。
+
+## 7. 安装与开关
+
+43 个功能在 `features/GroupXxx.create()` 里登记；`Features.all()` 汇总后：
+- `TeleFuckModule` 逐个安装 Hook（每条独立 `try/catch`）；
+- 设置面板按 `group` 分 5 组自动生成开关（跳过 `hidden` 的项），无需为每个功能写 UI；
+- 分组标题可折叠/展开，数量显示在标题后。
+
+加一个新功能的步骤：在对应 `impl/<组>/` 下写一个 `Feature` 子类 → 在 `GroupXxx.create()` 里 `new` 一行
+（不想让它出现在设置页就传 `hidden = true`）。

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tele-Fuck</string>
+    <string name="module_description">Telegram 增强模块：43 项可开关功能 · 登录页二维码登录（含两步验证）/ 扫码支持相册选图 · 自带日志导出 · LSPosed API 102，需无混淆构建</string>
+</resources>

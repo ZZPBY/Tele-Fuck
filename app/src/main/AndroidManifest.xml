@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.tele.fuck"
+    android:versionCode="7407924"
+    android:versionName="13.4.4-24">
+
+    <uses-sdk
+        android:minSdkVersion="26"
+        android:targetSdkVersion="36" />
+
+    <application
+        android:allowBackup="false"
+        android:description="@string/module_description"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
+            </intent-filter>
+        </activity>
+
+        <!-- 更新日志页（内容来自 res/raw/changelog.txt，构建时由 CHANGELOG.md 生成） -->
+        <activity
+            android:name=".ChangelogActivity"
+            android:exported="false"
+            android:label="更新日志"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
+        <!-- 宿主进程（Telegram）里的 LogBridge 通过它把日志送进本 App -->
+        <provider
+            android:name=".LogProvider"
+            android:authorities="com.tele.fuck.logs"
+            android:exported="true" />
+    </application>
+</manifest>
