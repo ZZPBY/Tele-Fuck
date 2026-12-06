@@ -83,10 +83,14 @@ powershell -ExecutionPolicy Bypass -File .\test\run-tests.ps1
 
 ### 签名
 
-构建脚本用仓库里的自签名密钥（`keys/telefuck.keystore`）签名，证书指纹：
+仓库**不包含**签名密钥。首次运行 `build.ps1` 时会在 `keys/` 下自动生成一个自签名密钥
+（路径、别名、密码都在脚本顶部或 `keys/signing.properties` 里，`keys/` 已在 `.gitignore` 中）。
+自己发布请换成你自己的密钥，换密钥后用户需要卸载重装。
+
+本仓库构建出的 APK 用下面这把密钥签名（方便核对是不是同一来源）：
 
 ```
-SHA-256: DF:B6:D9:DB:F2:D7:14:CF:0D:18:8B:AE:31:48:8F:0C:1B:23:F0:09:B0:99:01:B9:61:D9:5D:41:23:64:ED:64
+SHA-256: 8C:34:9F:A4:CC:42:11:84:17:2F:FA:F2:18:EC:0B:3F:90:C5:F9:4B:6A:EB:A4:45:F2:82:2B:63:64:39:01:28
 ```
 
 ---
