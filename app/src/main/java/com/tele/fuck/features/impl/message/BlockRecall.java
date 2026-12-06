@@ -300,7 +300,6 @@ public final class BlockRecall extends Feature {
     private static final String MARK_TEXT = "已删除";
 
     private static volatile Paint scrimPaint;
-    private static volatile Paint badgePaint;
     private static volatile Paint textPaint;
     private static volatile float density = -1f;
     private static volatile boolean darkTheme;
@@ -357,27 +356,40 @@ public final class BlockRecall extends Feature {
         Canvas canvas = (Canvas) canvasArg;
         boolean dark = isDarkTheme(hooks);
 
-        // 1) 淡化：只蒙一层很淡的灰/白，文字仍然清晰（之前 65% 白会糊成一块）
+        // 1) 淡化：只蒙一层很淡的灰/白，气泡看起来「旧一点」，文字仍清晰
         Paint tint = scrimPaint();
-        tint.setColor(dark ? 0x26FFFFFF : 0x33000000);
+        tint.setColor(dark ? 0x12FFFFFF : 0x12000000);
         canvas.drawRoundRect(left, top, right, bottom, 10 * dp, 10 * dp, tint);
 
-        // 2) 右下角红色「已删除」：带小胶囊底，压在时间/浏览量那一行也不会糊
+        // 2) 「已删除」画在时间左边、和时间同一行（和宿主 getTimeX()/getTimeY() 对齐）
         Paint paint = textPaint(dp);
+        paint.setTextSize(timeTextSize(hooks, dp));
         float textWidth = paint.measureText(MARK_TEXT);
-        float textHeight = paint.descent() - paint.ascent();
-        float padX = 4 * dp;
-        float pillRight = right - 4 * dp;
-        float pillBottom = bottom - 3 * dp;
-        float pillLeft = pillRight - textWidth - padX * 2;
-        float pillTop = pillBottom - textHeight - 2 * dp;
-        if (pillLeft > left + 2 * dp && pillTop > top) {
-            Paint bg = badgePaint();
-            bg.setColor(dark ? 0xD91B1B1B : 0xD9FFFFFF);
-            canvas.drawRoundRect(pillLeft, pillTop, pillRight, pillBottom, 4 * dp, 4 * dp, bg);
-            float baseline = pillBottom - dp - paint.descent();
-            canvas.drawText(MARK_TEXT, pillLeft + padX, baseline, paint);
+        float timeX = floatOf(hooks.call(cell, "getTimeX"), right - 8 * dp - textWidth);
+        float timeY = floatOf(hooks.call(cell, "getTimeY"), bottom - 18 * dp);
+        float x = timeX - 2 * dp - textWidth;
+        float baseline = timeY - paint.ascent();
+        if (x > left + 2 * dp && baseline > top && baseline < bottom + 6 * dp) {
+            canvas.drawText(MARK_TEXT, x, baseline, paint);
         }
+    }
+
+    /** 宿主时间的字号（Theme.chat_timePaint.getTextSize()），拿不到就按 13sp 估算。 */
+    private static float timeTextSize(Hooks hooks, float dp) {
+        try {
+            Object paint = hooks.getStatic(THEME, "chat_timePaint");
+            Object size = hooks.call(paint, "getTextSize");
+            if (size instanceof Number && ((Number) size).floatValue() > 0) {
+                return ((Number) size).floatValue();
+            }
+        } catch (Throwable ignored) {
+            // 取不到就用估算值
+        }
+        return 13 * dp;
+    }
+
+    private static float floatOf(Object value, float fallback) {
+        return value instanceof Number ? ((Number) value).floatValue() : fallback;
     }
 
     private static float density(Hooks hooks, Object cell) {
@@ -403,14 +415,6 @@ public final class BlockRecall extends Feature {
         return local;
     }
 
-    private static Paint badgePaint() {
-        Paint local = badgePaint;
-        if (local == null) {
-            local = new Paint(Paint.ANTI_ALIAS_FLAG);
-            badgePaint = local;
-        }
-        return local;
-    }
 
     private static Paint scrimPaint() {
         Paint local = scrimPaint;
@@ -428,7 +432,7 @@ public final class BlockRecall extends Feature {
             local.setTypeface(Typeface.DEFAULT_BOLD);
             textPaint = local;
         }
-        local.setTextSize(11 * dp);
+        // 字号在 drawMark 里按宿主时间字号设置（timeTextSize），这里只保证红色
         local.setColor(0xFFE53935);
         return local;
     }
