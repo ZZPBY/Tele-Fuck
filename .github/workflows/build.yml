@@ -47,7 +47,12 @@ jobs:
       - name: Restore signing key (optional)
         shell: pwsh
         run: |
+          $isTag = "${{ github.ref }}" -like "refs/tags/*"
           if (-not $env:KEYSTORE_BASE64) {
+            if ($isTag) {
+              Write-Host "::error::发布 Release 必须配置签名密钥 secret（KEYSTORE_BASE64 / KEY_ALIAS / STORE_PASS / KEY_PASS），否则签名不固定"
+              exit 1
+            }
             Write-Host "::warning::未配置 KEYSTORE_BASE64，本次将临时生成签名密钥：签名不固定，无法覆盖升级已有安装"
             exit 0
           }
@@ -71,6 +76,19 @@ jobs:
       - name: Build APK
         shell: pwsh
         run: ./build.ps1
+
+      - name: Signing info
+        shell: pwsh
+        run: |
+          $apk = Get-ChildItem out -Filter *.apk | Select-Object -First 1
+          $apksigner = Join-Path $env:ANDROID_SDK_ROOT "build-tools\36.0.0\apksigner.bat"
+          $cert = & $apksigner verify --print-certs $apk.FullName 2>&1 | Select-String "SHA-256 digest|DN:"
+          $cert | ForEach-Object { $_.Line.Trim() }
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "### 签名证书" >> $env:GITHUB_STEP_SUMMARY
+          "```" >> $env:GITHUB_STEP_SUMMARY
+          $cert | ForEach-Object { $_.Line.Trim() } | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          "```" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Show result
         shell: pwsh
