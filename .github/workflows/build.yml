@@ -141,23 +141,21 @@ jobs:
         shell: pwsh
         run: |
           $version = $env:VERSION
-          $apk = Get-ChildItem out -Filter *.apk | Select-Object -First 1
-          $shaFile = Get-ChildItem out -Filter *.sha256 | Select-Object -First 1
-          $sha = (Get-Content $shaFile.FullName -Raw).Trim()
-          $mode = if ($env:SIGNING_MODE -eq "official") { "官方签名密钥" } else { "临时签名密钥（本次构建有效，无法覆盖升级）" }
-          $lines = @(
-            "**版本**：$version"
-            "**提交**：${{ github.sha }}"
-            "**文件**：$($apk.Name)（$([math]::Round($apk.Length/1KB,1)) KB）"
-            "**签名**：$mode"
-            ""
-            "**SHA-256**"
-            ""
-            '```'
-            $sha
-            '```'
-          )
-          $lines -join "`n" | Set-Content -Path release-notes.md -Encoding utf8
+          # 发布页只显示「版本号 + 当前版本的更新日志」；不要提交、文件、签名、SHA-256 等其它内容。
+          $changelog = Get-Content -LiteralPath CHANGELOG.md -Encoding UTF8
+          $heading = '^##\s+' + [regex]::Escape($version) + '\s*$'
+          $start = -1
+          for ($i = 0; $i -lt $changelog.Count; $i++) {
+            if ($changelog[$i] -match $heading) { $start = $i; break }
+          }
+          if ($start -lt 0) { throw "CHANGELOG.md 缺少 '## $version' 段落" }
+          $section = @()
+          for ($i = $start + 1; $i -lt $changelog.Count; $i++) {
+            if ($changelog[$i] -match '^##\s+') { break }
+            $section += $changelog[$i]
+          }
+          $body = "**版本**：$version`n`n" + (($section -join "`n").Trim())
+          $body | Set-Content -Path release-notes.md -Encoding utf8
           Get-Content release-notes.md
 
       # 每次 push / tag 都发布一个正式 Release，tag 与 version.properties 的版本号一致，
