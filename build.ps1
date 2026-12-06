@@ -1,4 +1,4 @@
-#requires -version 5.1
+﻿#requires -version 5.1
 <#
     Tele-Fuck - LSPosed (libxposed API 102) module build script.
 
@@ -81,6 +81,22 @@ function Run([string]$exe, [string[]]$arguments, [string]$label) {
 # Resolve toolchain
 # ---------------------------------------------------------------------------
 Info "Toolchain"
+
+# CI（GitHub Actions）没有本地默认路径：先把 Jdk/Sdk 指到环境变量，
+# 否则下面的 Join-Path 会因为 "Z:" 盘不存在直接抛错。
+if (-not (Test-Path -LiteralPath $Jdk)) {
+    if ($env:JAVA_HOME -and (Test-Path -LiteralPath $env:JAVA_HOME)) {
+        $Jdk = $env:JAVA_HOME
+    }
+}
+if (-not (Test-Path -LiteralPath $Sdk)) {
+    foreach ($candidateSdk in @($env:ANDROID_SDK_ROOT, $env:ANDROID_HOME)) {
+        if ($candidateSdk -and (Test-Path -LiteralPath $candidateSdk)) {
+            $Sdk = $candidateSdk
+            break
+        }
+    }
+}
 
 if (-not (Test-Path -LiteralPath (Join-Path $Jdk "bin\javac.exe"))) {
     if ($env:JAVA_HOME -and (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME "bin\javac.exe"))) {
