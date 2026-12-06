@@ -1,3 +1,5 @@
+[![build](https://github.com/ZZPBY/Tele-Fuck/actions/workflows/build.yml/badge.svg)](https://github.com/ZZPBY/Tele-Fuck/actions/workflows/build.yml)
+
 # Tele-Fuck
 
 一个 Telegram Android 增强模块（LSPosed），提供：
@@ -71,7 +73,9 @@
 
 ## 构建
 
-需要 JDK 17 和 Android SDK（build-tools 36、platform android-36）：
+仓库自带 GitHub Actions：推送到 `main` 会自动构建 APK 并上传到 Actions 产物；打 `v*` 标签会创建 Release 并附上 APK。
+
+本地构建需要 JDK 17 和 Android SDK（build-tools 36、platform android-36）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1

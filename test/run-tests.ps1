@@ -30,6 +30,25 @@ $java = Join-Path $Jdk "bin\java.exe"
 $androidJar = Join-Path $Sdk "platforms\$Platform\android.jar"
 $libxposed = Join-Path $project "libs\libxposed-api-102.jar"
 
+# CI（GitHub Actions）里没有本地默认路径：退到 JAVA_HOME / ANDROID_SDK_ROOT
+if (-not (Test-Path -LiteralPath $javac) -and $env:JAVA_HOME) {
+    $candidateJavac = Join-Path $env:JAVA_HOME "bin\javac.exe"
+    if (Test-Path -LiteralPath $candidateJavac) {
+        $Jdk = $env:JAVA_HOME
+        $javac = $candidateJavac
+        $java = Join-Path $Jdk "bin\java.exe"
+    }
+}
+if (-not (Test-Path -LiteralPath $androidJar)) {
+    foreach ($candidateSdk in @($env:ANDROID_SDK_ROOT, $env:ANDROID_HOME)) {
+        if ($candidateSdk -and (Test-Path -LiteralPath (Join-Path $candidateSdk "platforms\$Platform\android.jar"))) {
+            $Sdk = $candidateSdk
+            $androidJar = Join-Path $Sdk "platforms\$Platform\android.jar"
+            break
+        }
+    }
+}
+
 if (-not (Test-Path -LiteralPath $javac)) { Fail "javac not found: $javac" }
 if (-not (Test-Path -LiteralPath $java)) { Fail "java not found: $java" }
 if (-not (Test-Path -LiteralPath $androidJar)) { Fail "android.jar not found: $androidJar" }
