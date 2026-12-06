@@ -3,7 +3,7 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    tags: ["*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -127,18 +127,26 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Prepare release notes
+      - name: Resolve version
         if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $version = (Select-String -Path version.properties -Pattern "^telegramVersion=").Line.Split("=")[1].Trim()
           $revision = (Select-String -Path version.properties -Pattern "^revision=").Line.Split("=")[1].Trim()
+          "VERSION=$version-$revision" >> $env:GITHUB_ENV
+          Write-Host "release tag / version = $version-$revision"
+
+      - name: Prepare release notes
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $version = $env:VERSION
           $apk = Get-ChildItem out -Filter *.apk | Select-Object -First 1
           $shaFile = Get-ChildItem out -Filter *.sha256 | Select-Object -First 1
           $sha = (Get-Content $shaFile.FullName -Raw).Trim()
           $mode = if ($env:SIGNING_MODE -eq "official") { "官方签名密钥" } else { "临时签名密钥（本次构建有效，无法覆盖升级）" }
           $lines = @(
-            "**版本**：$version-$revision"
+            "**版本**：$version"
             "**提交**：${{ github.sha }}"
             "**文件**：$($apk.Name)（$([math]::Round($apk.Length/1KB,1)) KB）"
             "**签名**：$mode"
@@ -152,24 +160,17 @@ jobs:
           $lines -join "`n" | Set-Content -Path release-notes.md -Encoding utf8
           Get-Content release-notes.md
 
-      - name: Publish rolling release (push to main)
-        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+      # 每次 push / tag 都发布一个正式 Release，tag 与 version.properties 的版本号一致，
+      # 并标记为 Latest（这样 Releases 页面最上面显示的就是这个版本）。
+      - name: Publish release (tag = version, latest)
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: 最新构建（main）
-          prerelease: true
+          tag_name: ${{ env.VERSION }}
+          name: Tele-Fuck ${{ env.VERSION }}
+          prerelease: false
+          make_latest: true
           body_path: release-notes.md
-          files: |
-            out/*.apk
-            out/*.sha256
-
-      - name: Publish versioned release (v* tag)
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          body_path: release-notes.md
-          generate_release_notes: true
           files: |
             out/*.apk
             out/*.sha256
@@ -178,9 +179,4 @@ jobs:
         if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
-          $mode = if ($env:SIGNING_MODE -eq "official") { "official" } else { "ephemeral" }
-          if ("${{ github.ref }}" -like "refs/tags/*") {
-            "发布到版本 Release: ${{ github.ref_name }}" >> $env:GITHUB_STEP_SUMMARY
-          } else {
-            "发布到滚动 Release: [latest](https://github.com/${{ github.repository }}/releases/tag/latest)（$mode）" >> $env:GITHUB_STEP_SUMMARY
-          }
+          "发布 Release: **$env:VERSION**（tag 同名，已设为 Latest）" >> $env:GITHUB_STEP_SUMMARY

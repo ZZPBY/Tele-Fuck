@@ -2,6 +2,10 @@ package com.tele.fuck.features.impl.message;
 
 import android.content.Context;
 import android.graphics.Typeface;
+import android.text.style.ForegroundColorSpan;
+import android.text.Spanned;
+import android.text.SpannableStringBuilder;
+import android.text.SpannableString;
 import android.graphics.Paint;
 import android.graphics.Canvas;
 import com.tele.fuck.core.Feature;
@@ -305,23 +309,104 @@ public final class BlockRecall extends Feature {
     private static volatile boolean darkTheme;
 
     private int installCellMark(Hooks hooks) throws Throwable {
-        Method onDraw = hooks.anyMethod(CHAT_MESSAGE_CELL, "onDraw", 1);
-        hooks.hook(onDraw, "tf." + ID + ".mark", chain -> {
+        // 「已删除」照参考实现（TAuxiliary 的 C1100）的做法：把红色文字直接拼进
+        // currentTimeString，并加宽 timeWidth / timeTextWidth，让宿主自己排版——
+        // 位置、字号、与浏览量/时间的先后顺序都和原生时间行完全一致。
+        Method measureTime = hooks.anyMethod(CHAT_MESSAGE_CELL, "measureTime", 1);
+        hooks.hook(measureTime, "tf." + ID + ".time", chain -> {
             Object result = chain.proceed();
             if (hooks.on(ID)) {
                 try {
-                    drawMark(hooks, chain.getThisObject(), chain.getArg(0));
+                    markTimeString(hooks, chain.getThisObject(), chain.getArg(0));
                 } catch (Throwable ignored) {
-                    // 画标记失败不能影响聊天渲染
+                    // 加标记失败不影响聊天
                 }
             }
             return result;
         });
-        return 1;
+
+        // 淡化：在气泡范围蒙一层很轻的色调（深浅主题各自取色），不改布局
+        Method onDraw = hooks.anyMethod(CHAT_MESSAGE_CELL, "onDraw", 1);
+        hooks.hook(onDraw, "tf." + ID + ".fade", chain -> {
+            Object result = chain.proceed();
+            if (hooks.on(ID)) {
+                try {
+                    drawFade(hooks, chain.getThisObject(), chain.getArg(0));
+                } catch (Throwable ignored) {
+                    // 淡化失败不影响聊天
+                }
+            }
+            return result;
+        });
+        return 2;
     }
 
-    /** 在被撤回的消息上盖一层淡化色 + 右下角「已删除」。 */
-    private static void drawMark(Hooks hooks, Object cell, Object canvasArg) {
+    /** 参考实现：把红色「已删除」拼进时间串，并加宽时间区以容纳它。 */
+    private static void markTimeString(Hooks hooks, Object cell, Object message) throws Throwable {
+        if (cell == null || message == null) {
+            return;
+        }
+        Object current = hooks.get(cell, "currentTimeString");
+        if (!(current instanceof CharSequence)) {
+            return;
+        }
+        if (current.toString().startsWith(MARK_TEXT)) {
+            return; // 已经加过，避免重复测量时越加越长
+        }
+        Object idValue = hooks.call(message, "getId");
+        Object dialogValue = hooks.call(message, "getDialogId");
+        if (!(idValue instanceof Number) || !(dialogValue instanceof Number)) {
+            return;
+        }
+        int account = hooks.getInt(cell, "currentAccount", 0);
+        if (!isBlocked(account, ((Number) dialogValue).longValue(), ((Number) idValue).intValue())) {
+            return;
+        }
+        String prefixText = MARK_TEXT + " ";
+        SpannableString prefix = new SpannableString(prefixText);
+        prefix.setSpan(new ForegroundColorSpan(markColor(hooks)), 0, prefixText.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        SpannableStringBuilder builder = new SpannableStringBuilder();
+        builder.append(prefix).append((CharSequence) current);
+        hooks.set(cell, "currentTimeString", builder);
+
+        float prefixWidth = 0f;
+        try {
+            Object paint = hooks.getStatic(THEME, "chat_timePaint");
+            Object measured = hooks.call(paint, "measureText", prefixText);
+            if (measured instanceof Number) {
+                prefixWidth = ((Number) measured).floatValue();
+            }
+        } catch (Throwable ignored) {
+            // 量不到就不加宽
+        }
+        int extra = (int) Math.ceil(prefixWidth);
+        if (extra > 0) {
+            hooks.set(cell, "timeTextWidth",
+                    Integer.valueOf(hooks.getInt(cell, "timeTextWidth", 0) + extra));
+            hooks.set(cell, "timeWidth",
+                    Integer.valueOf(hooks.getInt(cell, "timeWidth", 0) + extra));
+        }
+    }
+
+    /** 标记颜色跟随主题红色（Theme.key_text_RedRegular），拿不到用暗红兜底。 */
+    private static int markColor(Hooks hooks) {
+        try {
+            Object key = hooks.getStatic(THEME, "key_text_RedRegular");
+            if (key instanceof Number) {
+                Object color = hooks.callStatic(THEME, "getColor", key);
+                if (color instanceof Number) {
+                    return ((Number) color).intValue();
+                }
+            }
+        } catch (Throwable ignored) {
+            // 用兜底色
+        }
+        return 0xFFCC0000;
+    }
+
+    /** 淡化：只在气泡范围蒙一层很轻的色调。 */
+    private static void drawFade(Hooks hooks, Object cell, Object canvasArg) {
         if (cell == null || !(canvasArg instanceof Canvas)) {
             return;
         }
@@ -330,14 +415,12 @@ public final class BlockRecall extends Feature {
             return;
         }
         Object idValue = hooks.call(message, "getId");
-        if (!(idValue instanceof Number)) {
+        Object dialogValue = hooks.call(message, "getDialogId");
+        if (!(idValue instanceof Number) || !(dialogValue instanceof Number)) {
             return;
         }
-        int messageId = ((Number) idValue).intValue();
-        Object dialogValue = hooks.call(message, "getDialogId");
-        long dialogId = dialogValue instanceof Number ? ((Number) dialogValue).longValue() : 0L;
         int account = hooks.getInt(cell, "currentAccount", 0);
-        if (!isBlocked(account, dialogId, messageId)) {
+        if (!isBlocked(account, ((Number) dialogValue).longValue(), ((Number) idValue).intValue())) {
             return;
         }
         Object drawable = hooks.get(cell, "currentBackgroundDrawable");
@@ -353,25 +436,9 @@ public final class BlockRecall extends Feature {
             return;
         }
         float dp = density(hooks, cell);
-        Canvas canvas = (Canvas) canvasArg;
-        boolean dark = isDarkTheme(hooks);
-
-        // 1) 淡化：只蒙一层很淡的灰/白，气泡看起来「旧一点」，文字仍清晰
         Paint tint = scrimPaint();
-        tint.setColor(dark ? 0x12FFFFFF : 0x12000000);
-        canvas.drawRoundRect(left, top, right, bottom, 10 * dp, 10 * dp, tint);
-
-        // 2) 「已删除」画在时间左边、和时间同一行（和宿主 getTimeX()/getTimeY() 对齐）
-        Paint paint = textPaint(dp);
-        paint.setTextSize(timeTextSize(hooks, dp));
-        float textWidth = paint.measureText(MARK_TEXT);
-        float timeX = floatOf(hooks.call(cell, "getTimeX"), right - 8 * dp - textWidth);
-        float timeY = floatOf(hooks.call(cell, "getTimeY"), bottom - 18 * dp);
-        float x = timeX - 2 * dp - textWidth;
-        float baseline = timeY - paint.ascent();
-        if (x > left + 2 * dp && baseline > top && baseline < bottom + 6 * dp) {
-            canvas.drawText(MARK_TEXT, x, baseline, paint);
-        }
+        tint.setColor(isDarkTheme(hooks) ? 0x14FFFFFF : 0x14000000);
+        ((Canvas) canvasArg).drawRoundRect(left, top, right, bottom, 10 * dp, 10 * dp, tint);
     }
 
     /** 宿主时间的字号（Theme.chat_timePaint.getTextSize()），拿不到就按 13sp 估算。 */
