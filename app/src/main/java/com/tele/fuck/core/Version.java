@@ -23,7 +23,7 @@ public final class Version {
     public static final String TELEGRAM_VERSION = "13.4.4";
 
     /** 模块自身版本（发布时与 version.properties 的 telegramVersion + revision 同步）。 */
-    public static final String MODULE_VERSION = "2026.12.06.1";
+    public static final String MODULE_VERSION = "13.4.4-27";
 
     private static volatile int host;
     private static volatile String hostString;

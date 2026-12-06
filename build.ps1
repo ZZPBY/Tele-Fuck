@@ -194,8 +194,8 @@ foreach ($requiredKey in @("versionName", "versionCode")) {
 }
 
 $versionName = $versionProps["versionName"].Trim()
-if ($versionName -notmatch '^\d{4}\.\d{2}\.\d{2}\.\d+$') {
-    Fail "version.properties versionName must be calendar style YYYY.MM.DD.XX (got '$versionName')"
+if ($versionName -notmatch '^\d+(\.\d+)+-\d+$') {
+    Fail "version.properties versionName must look like <telegramVersion>-<revision>, e.g. 13.4.4-27 (got '$versionName')"
 }
 $versionCode = 0
 if (-not [int]::TryParse($versionProps["versionCode"], [ref]$versionCode) -or $versionCode -le 0) {
