@@ -158,6 +158,32 @@ public final class Logs {
         }
     }
 
+    /**
+     * 清空当前日志：内存缓冲、待写/待上传队列和磁盘上的当前会话文件。
+     *
+     * <p>清空后新的日志仍会继续记录；滚动归档的旧文件（{@code *-roll.log}）保持不动，
+     * 与模块 App「清空当前日志」的语义一致。</p>
+     */
+    public static void clear() {
+        synchronized (ENTRIES) {
+            ENTRIES.clear();
+        }
+        synchronized (LOCK) {
+            PENDING.clear();
+            UPLOAD_PENDING.clear();
+            lastFlush = System.currentTimeMillis();
+        }
+        try {
+            File file = sessionFile();
+            if (file != null && file.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+            }
+        } catch (Throwable ignored) {
+            // 文件被占用时删不掉：内存已清空，下次写盘会重新创建
+        }
+    }
+
     private static void flushToDisk() {
         List<String> batch;
         synchronized (LOCK) {

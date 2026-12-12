@@ -33,7 +33,6 @@ import android.widget.TextView;
 
 import com.tele.fuck.core.Feature;
 import com.tele.fuck.features.Features;
-import com.tele.fuck.core.LogExport;
 import com.tele.fuck.core.Logs;
 import com.tele.fuck.core.Prefs;
 import com.tele.fuck.core.Version;
@@ -124,7 +123,10 @@ public final class TfSettingsDialog {
 
         content.addView(buildSummary(), margins(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                0, dp(4), 0, dp(11)));
+                0, dp(4), 0, dp(9)));
+        content.addView(buildActionRow(), margins(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44),
+                0, 0, 0, dp(9)));
         content.addView(buildSearchRow(), margins(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 0, 0, 0, dp(11)));
@@ -134,16 +136,15 @@ public final class TfSettingsDialog {
         content.addView(list, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        int index = 0;
         for (int group = 0; group < 6; group++) {
             List<Feature> features = Features.ofGroup(group);
             if (features.isEmpty()) {
                 continue;
             }
-            GroupSection section = new GroupSection(group, features, index == 0);
+            // 进入设置页时所有分组都保持收起，由用户自己展开
+            GroupSection section = new GroupSection(group, features, false);
             sections.add(section);
             list.addView(section.card);
-            index++;
         }
 
         empty = text("没有匹配的功能", 11f, UiTokens.regular(), t.text2);
@@ -161,9 +162,6 @@ public final class TfSettingsDialog {
         foot.setPadding(0, dp(12), 0, 0);
         content.addView(foot, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        root.addView(buildBottomBar(), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(67)));
 
         refreshAll();
         return root;
@@ -321,32 +319,30 @@ public final class TfSettingsDialog {
         return row;
     }
 
-    private View buildBottomBar() {
-        LinearLayout wrap = new LinearLayout(activity);
-        wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.setBackgroundColor(t.surface);
-
-        View divider = new View(activity);
-        divider.setBackgroundColor(t.divider);
-        wrap.addView(divider, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 1));
-
+    /**
+     * 批量操作 / 日志入口，放在搜索框正上方。
+     *
+     * <p>和搜索框一样是一张圆角「卡片」，三格等宽、用 1dp 分隔线分区；
+     * 主操作「全部开启」用强调色，其余两个用正文次级色，避免三个按钮抢焦点。</p>
+     */
+    private View buildActionRow() {
         LinearLayout bar = new LinearLayout(activity);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(6), dp(6), dp(6), dp(6));
-        wrap.addView(bar, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(66)));
+        bar.setPadding(dp(4), 0, dp(4), 0);
+        bar.setBackground(t.round(t.surface, 20.5f));
+        bar.setElevation(dp(1));
+        bar.setClipToOutline(true);
 
         bar.addView(action("全部开启", TfIcons.CHECK, t.accent, true,
-                v -> confirmSetAll(true)), new LinearLayout.LayoutParams(0, dp(42), 1f));
-        bar.addView(verticalDivider(), verticalDividerParams());
+                v -> confirmSetAll(true)), new LinearLayout.LayoutParams(0, dp(44), 1f));
+        bar.addView(verticalDivider(), verticalDividerParams(22));
         bar.addView(action("全部关闭", TfIcons.CLOSE, t.text2, false,
-                v -> confirmSetAll(false)), new LinearLayout.LayoutParams(0, dp(42), 1f));
-        bar.addView(verticalDivider(), verticalDividerParams());
-        bar.addView(action("导出日志", TfIcons.DOWNLOAD, t.text2, false,
-                v -> exportLogs()), new LinearLayout.LayoutParams(0, dp(42), 1f));
-        return wrap;
+                v -> confirmSetAll(false)), new LinearLayout.LayoutParams(0, dp(44), 1f));
+        bar.addView(verticalDivider(), verticalDividerParams(22));
+        bar.addView(action("查看日志", TfIcons.LIST, t.text2, false,
+                v -> showLogs()), new LinearLayout.LayoutParams(0, dp(44), 1f));
+        return bar;
     }
 
     private View action(String label, int iconId, int color, boolean primary,
@@ -374,8 +370,8 @@ public final class TfSettingsDialog {
         return view;
     }
 
-    private LinearLayout.LayoutParams verticalDividerParams() {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(1), dp(24));
+    private LinearLayout.LayoutParams verticalDividerParams(float heightDp) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(1), dp(heightDp));
         p.leftMargin = dp(2);
         p.rightMargin = dp(2);
         return p;
@@ -524,37 +520,23 @@ public final class TfSettingsDialog {
                 .show();
     }
 
-    private void exportLogs() {
+    private void showLogs() {
         try {
-            LogExport.start(activity);
+            TfLogDialog.show(activity);
         } catch (Throwable t) {
-            Logs.w("Tele-Fuck", "export logs from settings failed", t);
+            Logs.w("Tele-Fuck", "show logs from settings failed", t);
         }
     }
 
     private void showMenu(View anchor) {
         PopupMenu menu = new PopupMenu(activity, anchor);
-        menu.getMenu().add(0, 1, 0, "全部开启");
-        menu.getMenu().add(0, 2, 1, "全部关闭");
-        menu.getMenu().add(0, 3, 2, "导出日志");
-        menu.getMenu().add(0, 4, 3, "关于");
+        menu.getMenu().add(0, 1, 0, "关于");
         menu.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 1:
-                    confirmSetAll(true);
-                    return true;
-                case 2:
-                    confirmSetAll(false);
-                    return true;
-                case 3:
-                    exportLogs();
-                    return true;
-                case 4:
-                    showAbout();
-                    return true;
-                default:
-                    return false;
+            if (item.getItemId() == 1) {
+                showAbout();
+                return true;
             }
+            return false;
         });
         menu.show();
     }
@@ -655,10 +637,8 @@ public final class TfSettingsDialog {
         final LinearLayout body;
         final LinearLayout rowBox;
         final TextView sub;
-        final TextView showAll;
         final TfIconView chevron;
         boolean userOpen;
-        boolean expandedAll;
         boolean hasMatches = true;
 
         GroupSection(int group, List<Feature> features, boolean defaultOpen) {
@@ -725,18 +705,6 @@ public final class TfSettingsDialog {
             body.addView(rowBox, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            showAll = text("", 10f, UiTokens.medium(), t.accent);
-            showAll.setGravity(Gravity.CENTER);
-            showAll.setMinHeight(dp(33));
-            showAll.setBackground(t.rippleRound(t.press(), 0f));
-            showAll.setOnClickListener(v -> {
-                expandedAll = true;
-                applyRows(false);
-            });
-            showAll.setVisibility(View.GONE);
-            body.addView(showAll, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(33)));
-
             card.addView(header, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             card.addView(body, new LinearLayout.LayoutParams(
@@ -773,28 +741,10 @@ public final class TfSettingsDialog {
         }
 
         void applyRows(boolean filtering) {
-            if (filtering) {
-                for (RowView row : rows) {
-                    row.wrapper.setVisibility(row.matched ? View.VISIBLE : View.GONE);
-                }
-                showAll.setVisibility(View.GONE);
-                return;
-            }
-            if (!userOpen) {
-                for (RowView row : rows) {
-                    row.wrapper.setVisibility(View.GONE);
-                }
-                showAll.setVisibility(View.GONE);
-                return;
-            }
-            int hidden = Math.max(0, rows.size() - 4);
-            for (int i = 0; i < rows.size(); i++) {
-                rows.get(i).wrapper.setVisibility(expandedAll || i < 4 ? View.VISIBLE : View.GONE);
-            }
-            boolean canExpand = !expandedAll && hidden > 0;
-            showAll.setVisibility(canExpand ? View.VISIBLE : View.GONE);
-            if (hidden > 0) {
-                showAll.setText("展开其余 " + hidden + " 项 ›");
+            boolean visible = filtering ? false : userOpen;
+            for (RowView row : rows) {
+                boolean show = filtering ? row.matched : visible;
+                row.wrapper.setVisibility(show ? View.VISIBLE : View.GONE);
             }
         }
 

@@ -11,7 +11,7 @@
 
 适用于 **Telegram 13.2.1 – 13.4.6** 的**无混淆**构建，框架需要 LSPosed（API 102，Vector 2.2 上验证过）。
 
-参考插件：**TAuxiliary 13.4.1.4**。
+参考插件：**TAuxiliary 13.4.6.2**（`.Tool/参考apk/TAuxiliary-13.4.6.2_54e89ba0.apk`，仅分析，不参与构建）。
 
 ---
 

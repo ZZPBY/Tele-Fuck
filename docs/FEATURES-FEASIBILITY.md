@@ -2,7 +2,8 @@
 
 - **日期**：2026-12-06
 - **问题**：`功能开发.txt` 里的 41 项期望功能，在 Tele-Fuck（LSPosed / libxposed API 102）里哪些能做、怎么做、代价多大。
-- **参考实现**：`TAuxiliary 13.4.1.4`（`tele-fuck/.Tool/参考apk/TAuxiliary-13.4.1.4_a0eb9357.apk`），已反编译并**解密全部字符串**。
+- **参考实现**：本文基于 `TAuxiliary 13.4.1.4`（`TAuxiliary-13.4.1.4_a0eb9357.apk`）反编译并**解密全部字符串**，行号均以 13.4.1.4 产物为准。
+  2026-12-12 起 `.Tool/参考apk/` 已更新为 **TAuxiliary 13.4.6.2**（`TAuxiliary-13.4.6.2_54e89ba0.apk`）；`.Tool/out/TAuxiliary_dec/` 仍是 13.4.1.4 的解密产物。
 - **核对基准**：Telegram 13.4.4 / 7407 官方源码（`telegram/Telegram-Android/TMessagesProj/src/main/java/`）。
 - **分组明细**：[G1 解锁与媒体](feasibility/01-unlock-media.md) · [G2 发送确认](feasibility/02-confirm-send.md) · [G3 时间与资料](feasibility/03-time-profile.md) · [G4 消息与隐私](feasibility/04-message-privacy.md) · [G5 界面与输入](feasibility/05-ui-input.md)
 - **原始清单**：[`FEATURES-REQUESTED.md`](FEATURES-REQUESTED.md)（41 项逐条 + 结论，本文的「序号」= 该清单行号）
