@@ -5,6 +5,7 @@ import com.tele.fuck.features.impl.LocalPremium;
 import com.tele.fuck.features.impl.qr.QrLogin;
 import com.tele.fuck.features.impl.qr.QrScanLocalFile;
 import com.tele.fuck.features.impl.unlock.CopySaveRestriction;
+import com.tele.fuck.features.impl.unlock.HideNewsTab;
 import com.tele.fuck.features.impl.unlock.LargerImages;
 import com.tele.fuck.features.impl.unlock.OpenDialogRestriction;
 import com.tele.fuck.features.impl.unlock.SecretMediaDeleteTime;
@@ -25,6 +26,7 @@ public final class GroupUnlock {
     public static Feature[] create() {
         return new Feature[]{
                 new LocalPremium(),
+                new HideNewsTab(),
                 new SecurityWindows(),
                 new StoriesSaveRestriction(),
                 new OpenDialogRestriction(),

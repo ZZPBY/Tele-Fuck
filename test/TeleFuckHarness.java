@@ -68,6 +68,7 @@ public final class TeleFuckHarness {
                 "checkPremiumSelf", TLRPC.User.class, TLRPC.User.class);
         Method premiumFeaturesBlocked = MessagesController.class.getDeclaredMethod("premiumFeaturesBlocked");
         Method isSponsoredDisabled = MessagesController.class.getDeclaredMethod("isSponsoredDisabled");
+        Method newsFeedAllowed = MessagesController.class.getDeclaredMethod("newsFeedAllowed");
         Method putUser2 = MessagesController.class.getDeclaredMethod(
                 "putUser", TLRPC.User.class, boolean.class);
         Method putUser3 = MessagesController.class.getDeclaredMethod(
@@ -125,6 +126,16 @@ public final class TeleFuckHarness {
         check("isSponsoredDisabled -> true",
                 Boolean.TRUE.equals(call(isSponsoredDisabled, controller0)),
                 "expected TRUE");
+
+        // -------------------------------------------------- 隐藏「新闻」底栏
+        check("newsFeedAllowed hook -> false",
+                Boolean.FALSE.equals(call(newsFeedAllowed, controller0)),
+                "expected FALSE");
+        com.tele.fuck.core.Prefs.setBoolean("hideNewsTab", false);
+        check("newsFeedAllowed native when switch off",
+                Boolean.TRUE.equals(call(newsFeedAllowed, controller0)),
+                "expected TRUE");
+        com.tele.fuck.core.Prefs.setBoolean("hideNewsTab", true);
 
         // ------------------------------------------ isPremium hook is absolute
         check("isPremium hook -> true on empty account",

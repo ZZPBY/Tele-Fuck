@@ -1,6 +1,6 @@
-# 功能明细（43 项 = 41 个可见开关 + 2 个隐藏能力）
+# 功能明细（44 项 = 42 个可见开关 + 2 个隐藏能力）
 
-每项一行：**锚点**是 Telegram 13.4.4 上实际 Hook 的位置（`类#方法`），
+每项一行：**锚点**是 Telegram 13.4.4 / 13.4.6 上实际 Hook 的位置（`类#方法`），
 **条数**是安装的锚点数量。所有 Hook 内部都用 `hooks.on(id)` 实时判断开关，关掉即等价原生行为。
 
 > 版本：模块 13.4.6-1，支持 Telegram **13.2.1 – 13.4.6**（无混淆构建）。
@@ -11,6 +11,7 @@
 | 功能 | id | 默认 | 锚点 | 条数 |
 |---|---|---|---|---|
 | 本地会员 | `localTelegramPremium` | 开 | `UserConfig#isPremium` / `#getCurrentUser` / `#setCurrentUser` / `#checkPremiumSelf` / `#hasPremiumOnAccounts`、`MessagesController#premiumFeaturesBlocked` / `#premiumPurchaseBlocked` / `#isSponsoredDisabled` / `#isPremiumUser` / `#putUser(2,3)`、`StoriesController#isPremium(long)` | 12 |
+| 隐藏「新闻」底栏 | `hideNewsTab` | 关 | `MessagesController#newsFeedAllowed`（恒 false）；切换开关后重发 `NotificationCenter#currentUserPremiumStatusChanged`，让已打开的主页立即重算底栏（13.4.0+，更早版本自动跳过） | 1 |
 | 禁用安全窗口 | `disableSecurityWindows` | 开 | `Window#setFlags`、`Window#setAttributes`、`WindowManagerImpl#addView` / `#updateViewLayout`、`SurfaceView#setSecure` | 5 |
 | 禁用动态保存限制 | `disableStoriesSaveRestriction` | 开 | `PeerStoriesView#updatePosition`（after：`unsupported=false`、`allowShare=true`） | 1 |
 | 禁用打开对话限制 | `disableOpenDialogRestriction` | 开 | `MessagesController#getRestrictionReason`（恒 null，主机制）、`#checkCanOpenChat`、`#showCantOpenAlert`；`ChatActivity#onDialogDismiss`、`#didReceivedNotification` | 5 |
@@ -28,6 +29,7 @@
 - 更大的图片：刻意没 Hook `AndroidUtilities#getPhotoSize(boolean)`（会连带 135 处缩略图按 2560 加载），
   上限就是官方高质量档 2560px / JPEG99。
 - 私密媒体按钮：限定私聊（含密聊/机器人/收藏夹），群/频道保持原生。
+- 隐藏「新闻」底栏：只改 `newsFeedAllowed()` 的返回值，底栏、News 频道入口、通话页会一起按「没有新闻」处理（与未开本地会员时一致）；13.4.0 起才有 `news_feed`，更低版本该功能自动跳过。
 
 ## 2. 消息与隐私（`GROUP_MESSAGE`）
 
@@ -82,14 +84,17 @@
 | 禁用滑动回复时的震动反馈 | `plusDisableSwipeToReplyVibration` | 开 | `View#performHapticFeedback(int,int)`（命中 `(3,2)` 且接收者是聊天/会话列表时返回 false） | 1 |
 | 操作中禁用振动 | `disableActionsVibrations` | 关 | `View#performHapticFeedback(int,int)`（只拦 `(3,2)` 点击反馈） | 1 |
 | 禁用即时相机 | `hideInstantCamera` | 开 | `ChatAttachAlertPhotoLayout` 5 参构造器（`needCamera=false`） | 1 |
-| 禁用 录音/拍摄 按钮 | `disableAudioVideoButton` | 关 | `ChatActivityEnterView` 5 参构造器（宽高置 0 + GONE，**保留 parent**）、`#getSendButton` | 2 |
+| 禁用 录音/拍摄 按钮 | `disableAudioVideoButton` | 关 | `ChatActivityEnterView` 5 参构造器（after：容器 alpha=0、吞触摸，**不动 visibility/尺寸**）、`#checkSendButton(boolean)` / `#updateRecordButton(Chat,UserFull)` / `#onResume`（after：重新同步）、`#getSendButton`（返回真实 `sendButton`） | 5 |
 
 **风险/边界**
 - 两条震动功能各自独立 hook id，共存不互斥；「滑动回复震动」覆盖聊天内左滑回复与会话列表下拉归档，
   键盘点击/投票等其它 `(3,2)` 不动。
-- 禁用录音/拍摄按钮**不能** `removeView`：`ChatActivityEnterView` 里有两处
-  `audioVideoButtonContainer.getParent().requestDisallowInterceptTouchEvent(true)`，会 NPE；
-  所以用 0 尺寸 + GONE 保留 parent。
+- 禁用录音/拍摄按钮**不能**把容器 `setVisibility(GONE)`：`checkSendButton` 用
+  `audioVideoButtonContainer.getVisibility() == VISIBLE` 当作「有文字时显示发送按钮」的门槛，
+  容器提前 GONE 会让发送按钮一起空白、点了没反应。现在保持容器的可见性/尺寸交给宿主，
+  只把 `alpha` 置 0、挂一个返回 true 的 `OnTouchListener` 吞掉录音触摸；
+  发送按钮 z 序在上，可见时不受影响。也不要 `removeView`：宿主有两处
+  `audioVideoButtonContainer.getParent().requestDisallowInterceptTouchEvent(true)`，会 NPE。
 - 禁止人数舍入：`1.2K` 全部变完整数字（阅读量/回复/投票也一起变），可能换行。
 
 ## 5. 发送与输入（`GROUP_INPUT`）
@@ -157,7 +162,7 @@
 
 ## 7. 安装与开关
 
-43 个功能在 `features/GroupXxx.create()` 里登记；`Features.all()` 汇总后：
+44 个功能在 `features/GroupXxx.create()` 里登记；`Features.all()` 汇总后：
 - `TeleFuckModule` 逐个安装 Hook（每条独立 `try/catch`）；
 - 设置面板按 `group` 分 5 组自动生成开关（跳过 `hidden` 的项），无需为每个功能写 UI；
 - 分组标题可折叠/展开，数量显示在标题后。

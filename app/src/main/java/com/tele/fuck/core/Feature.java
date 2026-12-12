@@ -62,6 +62,19 @@ public abstract class Feature {
      */
     public abstract int install(Hooks hooks) throws Throwable;
 
+    /**
+     * 用户在设置面板里改了本功能的开关后的额外刷新（可选）。
+     *
+     * <p>绝大多数功能不需要：它们的 Hook 内部实时读开关，下一次调用自然生效。
+     * 只有「宿主把结果缓存在界面里」的功能才需要重发一次宿主通知（例如底栏组成），
+     * 在 {@link #install(Hooks)} 里装好的 Hook 之外再做一次即时刷新。</p>
+     *
+     * <p>运行在宿主进程的 UI 线程；实现要快、失败要吞掉。</p>
+     */
+    public void onToggle() {
+        // 默认无操作
+    }
+
     /** 宿主版本是否满足本功能的要求。 */
     public final boolean versionOk() {
         if (minVersion <= 0) {

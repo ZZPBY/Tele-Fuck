@@ -45,7 +45,7 @@ public final class SettingsScreen {
         return enabled;
     }
 
-    /** 设置页可见项总数（41）。 */
+    /** 设置页可见项总数（42）。 */
     public static int visibleCount() {
         return Features.visible().size();
     }

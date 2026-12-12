@@ -25,6 +25,11 @@ public class MessagesController extends BaseController {
         return false;
     }
 
+    /** Real Telegram reads the news_feed app config (default "premium"); fake says "allowed". */
+    public boolean newsFeedAllowed() {
+        return true;
+    }
+
     public boolean putUser(TLRPC.User user, boolean fromCache) {
         return putUser(user, fromCache, false);
     }
