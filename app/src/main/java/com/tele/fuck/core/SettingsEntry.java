@@ -3,8 +3,6 @@ package com.tele.fuck.core;
 import android.app.Activity;
 import android.view.View;
 
-import com.tele.fuck.features.Features;
-
 import java.lang.reflect.Method;
 import java.util.List;
 
@@ -80,7 +78,7 @@ public final class SettingsEntry {
                 int.class, CharSequence.class, CharSequence.class);
         factory.setAccessible(true);
         String title = "Tele-Fuck";
-        String value = "共 " + Features.visible().size() + " 项";
+        String value = "已开启 " + SettingsScreen.enabledCount() + " / " + SettingsScreen.visibleCount();
         Object row = factory.invoke(null, ROW_ID, title, value);
         if (row == null) {
             return;

@@ -1,0 +1,132 @@
+/* ============================================================
+   Direction A · Native Telegram
+   ============================================================ */
+body[data-concept="a"] { --board-accent: #3390ec; }
+
+body[data-concept="a"] .screen.theme-light {
+  --bg: #eff1f4;
+  --surface: #ffffff;
+  --surface-2: #f5f7f9;
+  --text: #0f1621;
+  --text-2: #3c4653;
+  --text-3: #6f7986;
+  --line: rgba(15, 22, 33, .075);
+  --accent: #3390ec;
+  --accent-2: #2b82d9;
+  --ok: #2f9e4f;
+  --chip: #eaf3fe;
+  --hero: linear-gradient(135deg, #48a2f6 0%, #2f86e6 55%, #2a75d4 100%);
+  --hero-ink: #ffffff;
+  --hero-sub: rgba(255, 255, 255, .82);
+  --hero-meta: rgba(255, 255, 255, .68);
+  --hero-eyebrow: rgba(255, 255, 255, .72);
+  --hero-orb: rgba(255, 255, 255, .09);
+  --hero-shadow: 0 10px 24px rgba(47, 134, 230, .24);
+  --hero-btn: #ffffff;
+  --hero-btn-ink: #2b82d9;
+  --hero-ghost: rgba(255, 255, 255, .16);
+  --hero-ghost-line: rgba(255, 255, 255, .3);
+  --live-bg: rgba(255, 255, 255, .18);
+  --live-ink: #ffffff;
+  --live-dot: #a8f0bc;
+  --switch-track: #e2e6eb;
+  --switch-on: #3390ec;
+  --ring-color: #ffffff;
+  --ring-track: rgba(255, 255, 255, .28);
+  --ring-bg: rgba(20, 79, 148, .5);
+  --gesture: rgba(15, 22, 33, .26);
+  --quickbar-bg: #ffffff;
+  --r-card: 18px;
+  --r-hero: 22px;
+  --r-btn: 12px;
+  --r-chip: 8px;
+  --r-pill: 999px;
+  --r-icon: 11px;
+  --shadow-card: 0 5px 16px rgba(20, 43, 74, .045);
+}
+
+body[data-concept="a"] .screen.theme-dark {
+  --bg: #0e1621;
+  --surface: #17212b;
+  --surface-2: #1c2a37;
+  --text: #f1f5f9;
+  --text-2: #c3ced9;
+  --text-3: #7d8e9e;
+  --line: rgba(255, 255, 255, .075);
+  --accent: #58a9f5;
+  --accent-2: #3390ec;
+  --ok: #7bd88f;
+  --chip: #1a2c3d;
+  --hero: linear-gradient(135deg, #2f7fd6 0%, #2768b9 60%, #245fa9 100%);
+  --hero-ink: #ffffff;
+  --hero-sub: rgba(255, 255, 255, .82);
+  --hero-meta: rgba(255, 255, 255, .66);
+  --hero-eyebrow: rgba(255, 255, 255, .7);
+  --hero-orb: rgba(255, 255, 255, .07);
+  --hero-shadow: 0 12px 28px rgba(0, 0, 0, .28);
+  --hero-btn: #ffffff;
+  --hero-btn-ink: #2768b9;
+  --hero-ghost: rgba(255, 255, 255, .14);
+  --hero-ghost-line: rgba(255, 255, 255, .24);
+  --live-bg: rgba(255, 255, 255, .16);
+  --live-ink: #ffffff;
+  --live-dot: #a8f0bc;
+  --switch-track: #2b3a49;
+  --switch-on: #58a9f5;
+  --ring-color: #ffffff;
+  --ring-track: rgba(255, 255, 255, .26);
+  --ring-bg: rgba(9, 49, 96, .55);
+  --gesture: rgba(255, 255, 255, .28);
+  --quickbar-bg: #0e1621;
+  --r-card: 18px;
+  --r-hero: 22px;
+  --r-btn: 12px;
+  --r-chip: 8px;
+  --r-pill: 999px;
+  --r-icon: 11px;
+  --shadow-card: none;
+}
+
+/* app */
+body[data-concept="a"] .app .icon-btn { box-shadow: 0 2px 8px rgba(20, 43, 74, .05); }
+body[data-concept="a"] .app-hero::before {
+  width: 210px;
+  height: 210px;
+  right: -88px;
+  bottom: -134px;
+  background: rgba(255, 255, 255, .1);
+}
+body[data-concept="a"] .app-hero::after {
+  width: 118px;
+  height: 118px;
+  right: 22px;
+  top: -78px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: transparent;
+}
+body[data-concept="a"] .app-hero h2 { font-size: 23.5px; }
+body[data-concept="a"] .tile { box-shadow: 0 4px 12px rgba(20, 43, 74, .04); }
+body[data-concept="a"] .app .eyebrow { letter-spacing: 1.6px; }
+
+/* settings */
+body[data-concept="a"] .settings .topbar {
+  background: linear-gradient(180deg, var(--bg) 55%, transparent);
+}
+body[data-concept="a"] .settings .tb-title small { display: none; }
+body[data-concept="a"] .summary .eyebrow { color: rgba(255, 255, 255, .74); }
+body[data-concept="a"] .summary-sub { color: rgba(255, 255, 255, .68); }
+body[data-concept="a"] .summary-value span { color: rgba(255, 255, 255, .8); }
+body[data-concept="a"] .ring span { color: #ffffff; }
+
+body[data-concept="a"] .search { box-shadow: 0 2px 9px rgba(20, 43, 74, .04); }
+body[data-concept="a"] .group { border-color: transparent; }
+body[data-concept="a"] .screen.theme-dark .group { border-color: var(--line); }
+
+body[data-concept="a"] .gicon { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g) 10%, transparent); }
+body[data-concept="a"] .row-title { font-weight: 500; }
+body[data-concept="a"] .filter-chip { color: var(--accent); }
+body[data-concept="a"] .q + .q { border-left: 1px solid var(--line); border-radius: 0; }
+body[data-concept="a"] .q-primary { background: transparent; }
+body[data-concept="a"] .quickbar { padding-top: 4px; }
+body[data-concept="a"] .q { font-size: 10.5px; }
+body[data-concept="a"] .q-primary { color: var(--accent); font-weight: 700; }

@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Tele-Fuck · UI Directions 2026</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="a.css">
+<link rel="stylesheet" href="b.css">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="d.css">
+</head>
+<body data-concept="a">
+
+<svg class="sprite" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <defs>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.7 15.7 4.3 4.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.2" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 10.5V7.4a4.1 4.1 0 0 1 7.9-1.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="15.6" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 19 6v5.4c0 4.3-2.9 7.6-7 9.4-4.1-1.8-7-5.1-7-9.4V6l7-2.8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9.2 12 1.9 1.9 3.8-3.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.6V12l3.1 1.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 9.4h17M9.8 9.4V20" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m21 3-8.2 18-2.1-7.7L3 11.2 21 3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m10.7 13.3 4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 2.2a9.8 9.8 0 0 0-3.1 19.1c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.3-3.4-1.3-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.5 9.5 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A9.8 9.8 0 0 0 12 2.2Z" fill="currentColor"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11.2m-4.2-4.1L12 14.8l4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 19.5h15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3.5h7.5L19 9v11.5H6V3.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.2 3.7V9H19M9 13h6M9 16.5h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4.6" cy="6.5" r="1.1" fill="currentColor"/><circle cx="4.6" cy="12" r="1.1" fill="currentColor"/><circle cx="4.6" cy="17.5" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.6 4.6L19 6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2.5 5 13.4h5.3L10.5 21.5 19 10.6h-5.4L13 2.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3.5 10.8 8.5-7.4 8.5 7.4V20a.8.8 0 0 1-.8.8h-5V14h-5.4v6.8h-5a.8.8 0 0 1-.8-.8v-9.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><path d="M2 20h3.2v-6H2v6Zm5.6 0h3.2V9.6H7.6V20Zm5.6 0h3.2V4.8h-3.2V20Z" fill="currentColor"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 19.2a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4Zm-5.3-5.5 2.1 2.1a4.7 4.7 0 0 1 6.4 0l2.1-2.1a7.7 7.7 0 0 0-10.6 0Zm-3.4-3.4 2.1 2.1a9.4 9.4 0 0 1 13.2 0l2.1-2.1a12.4 12.4 0 0 0-17.4 0Z" fill="currentColor"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 26 14"><rect x=".7" y="1.2" width="21.6" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-opacity=".42" stroke-width="1.2"/><rect x="3" y="3.5" width="14.2" height="7" rx="1.8" fill="currentColor"/><path d="M24.2 5.3v3.4c1.1-.3 1.5-.9 1.5-1.7s-.4-1.4-1.5-1.7Z" fill="currentColor" fill-opacity=".45"/></symbol>
+  </defs>
+</svg>
+
+<div class="board">
+
+  <!-- ================= META ================= -->
+  <aside class="board-meta">
+
+    <div class="meta meta-a">
+      <div class="meta-kicker"><span class="dot"></span>UI DIRECTION · 01 / 04</div>
+      <h2 class="meta-title">原生 ·<br><em>Telegram</em></h2>
+      <p class="meta-tagline">像 Telegram 自己长出来的一页</p>
+      <p class="meta-desc">沿用宿主主题色与分组逻辑，用卡片、进度摘要和更清晰的层级重排 41 个开关。亮色、深色、更换主题都保持同一套语言。</p>
+      <div class="meta-tags"><span>原生感</span><span>主题跟随</span><span>低风险</span><span>日常耐看</span></div>
+      <div class="meta-label">Palette</div>
+      <div class="swatches">
+        <div><i style="background:#3390ec"></i><small>#3390EC</small></div>
+        <div><i style="background:#31a24c"></i><small>#31A24C</small></div>
+        <div><i style="background:#ffffff"></i><small>#FFFFFF</small></div>
+        <div><i style="background:#eff1f4"></i><small>#EFF1F4</small></div>
+        <div><i style="background:#0e1621"></i><small>#0E1621</small></div>
+      </div>
+      <div class="meta-label">Scores</div>
+      <div class="bars">
+        <div class="bar"><b>宿主融合</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><em>5/5</em></div>
+        <div class="bar"><b>视觉张力</b><span class="segs"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><em>2/5</em></div>
+        <div class="bar"><b>实现可控</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><em>5/5</em></div>
+        <div class="bar"><b>深色适配</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><em>5/5</em></div>
+      </div>
+      <div class="meta-notes">
+        <p><b>适合</b>想让它像 Telegram 自带功能、稳定日用。</p>
+        <p><b>代价</b>个性最弱，第一眼不够「新」。</p>
+      </div>
+      <div class="meta-rec"><svg><use href="#i-check"/></svg>推荐作为默认方案</div>
+    </div>
+
+    <div class="meta meta-b">
+      <div class="meta-kicker"><span class="dot"></span>UI DIRECTION · 02 / 04</div>
+      <h2 class="meta-title">材质 ·<br><em>M3 Expressive</em></h2>
+      <p class="meta-tagline">安卓 2026 的主流表情：大胆、圆润、有弹性</p>
+      <p class="meta-desc">把 Material 3 Expressive 的色调面、超圆角、胶囊控件和弹簧动效搬进来；搜索、筛选、批量操作都落在拇指范围内。</p>
+      <div class="meta-tags"><span>大圆角</span><span>色调面</span><span>弹簧动效</span><span>动态色</span></div>
+      <div class="meta-label">Palette</div>
+      <div class="swatches">
+        <div><i style="background:#4c6fff"></i><small>#4C6FFF</small></div>
+        <div><i style="background:#7c5cff"></i><small>#7C5CFF</small></div>
+        <div><i style="background:#f6f6fa"></i><small>#F6F6FA</small></div>
+        <div><i style="background:#1b1b1f"></i><small>#1B1B1F</small></div>
+        <div><i style="background:#101014"></i><small>#101014</small></div>
+      </div>
+      <div class="meta-label">Scores</div>
+      <div class="bars">
+        <div class="bar"><b>宿主融合</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><em>3/5</em></div>
+        <div class="bar"><b>视觉张力</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><em>5/5</em></div>
+        <div class="bar"><b>实现可控</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><em>3/5</em></div>
+        <div class="bar"><b>深色适配</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><em>4/5</em></div>
+      </div>
+      <div class="meta-notes">
+        <p><b>适合</b>喜欢年轻、鲜明、明显「设计过」的安卓用户。</p>
+        <p><b>代价</b>与 Telegram 原界面反差最大，要更多自绘和动画。</p>
+      </div>
+      <div class="meta-rec"><svg><use href="#i-check"/></svg>最主流的安卓答案</div>
+    </div>
+
+    <div class="meta meta-c">
+      <div class="meta-kicker"><span class="dot"></span>UI DIRECTION · 03 / 04</div>
+      <h2 class="meta-title">玻璃 ·<br><em>Liquid Glass</em></h2>
+      <p class="meta-tagline">光、景深与毛玻璃，iOS 26 的视觉语言</p>
+      <p class="meta-desc">以渐变光晕、半透明玻璃卡片和悬浮操作层营造景深；Telegram 自己也在主界面尝试玻璃材质，方向并不突兀。</p>
+      <div class="meta-tags"><span>毛玻璃</span><span>渐变光</span><span>悬浮层</span><span>高级感</span></div>
+      <div class="meta-label">Palette</div>
+      <div class="swatches">
+        <div><i style="background:#5b8cff"></i><small>#5B8CFF</small></div>
+        <div><i style="background:#8b5cf6"></i><small>#8B5CF6</small></div>
+        <div><i style="background:#2dd4bf"></i><small>#2DD4BF</small></div>
+        <div><i style="background:#edf2fb"></i><small>#EDF2FB</small></div>
+        <div><i style="background:#070b16"></i><small>#070B16</small></div>
+      </div>
+      <div class="meta-label">Scores</div>
+      <div class="bars">
+        <div class="bar"><b>宿主融合</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><em>4/5</em></div>
+        <div class="bar"><b>视觉张力</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><em>5/5</em></div>
+        <div class="bar"><b>实现可控</b><span class="segs"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><em>2/5</em></div>
+        <div class="bar"><b>深色适配</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><em>5/5</em></div>
+      </div>
+      <div class="meta-notes">
+        <p><b>适合</b>想让插件界面高级、有质感，愿意接受一点兼容成本。</p>
+        <p><b>代价</b>真模糊在宿主内受限，需要半透明 + 渐变模拟，低端机要降级。</p>
+      </div>
+      <div class="meta-rec"><svg><use href="#i-check"/></svg>最好看，成本也最高</div>
+    </div>
+
+    <div class="meta meta-d">
+      <div class="meta-kicker"><span class="dot"></span>UI DIRECTION · 04 / 04</div>
+      <h2 class="meta-title">暗夜 ·<br><em>Neon Terminal</em></h2>
+      <p class="meta-tagline">为 Tele-Fuck 这个「插件」身份做的暗黑极客皮肤</p>
+      <p class="meta-desc">AMOLED 纯黑、薄荷霓虹与等宽数字，把设置页做成一块终端面板；亮色主题自动切换成「纸感终端」，不牺牲可读性。</p>
+      <div class="meta-tags"><span>AMOLED</span><span>霓虹</span><span>极客</span><span>夜间</span></div>
+      <div class="meta-label">Palette</div>
+      <div class="swatches">
+        <div><i style="background:#00e5a0"></i><small>#00E5A0</small></div>
+        <div><i style="background:#8b5cf6"></i><small>#8B5CF6</small></div>
+        <div><i style="background:#ff5c8a"></i><small>#FF5C8A</small></div>
+        <div><i style="background:#05070a"></i><small>#05070A</small></div>
+        <div><i style="background:#f2f5f6"></i><small>#F2F5F6</small></div>
+      </div>
+      <div class="meta-label">Scores</div>
+      <div class="bars">
+        <div class="bar"><b>宿主融合</b><span class="segs"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><em>2/5</em></div>
+        <div class="bar"><b>视觉张力</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><em>5/5</em></div>
+        <div class="bar"><b>实现可控</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><em>5/5</em></div>
+        <div class="bar"><b>深色适配</b><span class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><em>5/5</em></div>
+      </div>
+      <div class="meta-notes">
+        <p><b>适合</b>极客、夜间使用，想一眼认出这是「增强模块」。</p>
+        <p><b>代价</b>亮色主题下个性过强，长时间阅读更累。</p>
+      </div>
+      <div class="meta-rec"><svg><use href="#i-check"/></svg>最有记忆点，但小众</div>
+    </div>
+
+    <div class="meta-shared">
+      <div class="meta-label">Shared</div>
+      <p>四套方案共用同一份信息架构：<b>41 个开关 · 5 个分组 · 搜索 / 批量操作 · 亮暗双主题</b>。区别只在材质、圆角、色彩与操作层的表达。</p>
+    </div>
+
+  </aside>
+
+  <!-- ================= PHONES ================= -->
+  <div class="phones">
+
+    <!-- ---------- App ---------- -->
+    <figure class="phone-slot" data-screen="app">
+      <div class="device">
+        <div class="screen theme-light app">
+          <div class="statusbar">
+            <span class="sb-time">9:41</span>
+            <span class="sb-icons">
+              <svg class="sb-ic"><use href="#i-signal"/></svg>
+              <svg class="sb-ic"><use href="#i-wifi"/></svg>
+              <svg class="sb-battery"><use href="#i-battery"/></svg>
+            </span>
+          </div>
+          <div class="punch"></div>
+          <div class="gesture"></div>
+
+          <div class="app-body">
+            <div class="app-head">
+              <span class="brand"><svg class="ic"><use href="#i-zap"/></svg></span>
+              <div class="head-text">
+                <div class="eyebrow">LSPOSED MODULE · 13.4.4-1</div>
+                <h1 class="app-title">Tele-Fuck</h1>
+                <div class="app-sub">Telegram 增强模块 · 43 项功能</div>
+              </div>
+              <button class="icon-btn"><svg class="ic"><use href="#i-github"/></svg></button>
+            </div>
+
+            <section class="app-hero">
+              <div class="hero-top">
+                <span class="live"><i></i>模块已生效</span>
+                <span class="hero-meta">LSPOSED · 3/3 作用域</span>
+              </div>
+              <h2><span class="big">43</span> <span class="h2-label">项增强</span><br class="h2-break"><span class="h2-tail">已准备就绪</span></h2>
+              <p>Telegram 13.4.4 · 无混淆构建 · 仅本地修改</p>
+              <div class="hero-btns">
+                <button class="btn primary">打开 Telegram</button>
+                <button class="btn ghost">使用步骤</button>
+              </div>
+            </section>
+
+            <div class="quick-grid">
+              <button class="tile"><span class="tile-ic"><svg class="ic"><use href="#i-download"/></svg></span><b>日志导出</b></button>
+              <button class="tile"><span class="tile-ic"><svg class="ic"><use href="#i-doc"/></svg></span><b>更新日志</b></button>
+              <button class="tile"><span class="tile-ic"><svg class="ic"><use href="#i-list"/></svg></span><b>使用步骤</b></button>
+            </div>
+
+            <section class="card steps">
+              <div class="card-head"><h3>三步启用</h3><span class="more">约 30 秒</span></div>
+              <ol class="step-list">
+                <li class="step"><span class="num">1</span><div><b>在 LSPosed 启用模块</b><p>勾选 Telegram 的三个客户端与两个包名</p></div></li>
+                <li class="step"><span class="num">2</span><div><b>强制停止后重新打开</b><p>让模块在 Telegram 启动时注入</p></div></li>
+                <li class="step"><span class="num">3</span><div><b>Telegram 设置 → Tele-Fuck</b><p>按需打开 41 个开关，改完立即生效</p></div></li>
+              </ol>
+            </section>
+
+            <section class="card scope">
+              <div class="card-head"><h3>作用域</h3><span class="more">3 / 3 已勾选</span></div>
+              <div class="scope-chips">
+                <span class="chip on"><svg class="ic"><use href="#i-check"/></svg>主版</span>
+                <span class="chip on"><svg class="ic"><use href="#i-check"/></svg>华为版</span>
+                <span class="chip on"><svg class="ic"><use href="#i-check"/></svg>Web 版</span>
+              </div>
+              <p class="card-note">org.telegram.messenger · org.telegram.messenger.web</p>
+            </section>
+
+            <section class="card recent">
+              <div class="card-head"><h3>更新日志</h3><span class="more">全部 ›</span></div>
+              <div class="change"><span class="ver">13.4.4-1</span><p>防撤回消息：撤回后气泡淡化并标记「已删除」，重启仍保留。</p></div>
+            </section>
+
+            <section class="card compat">
+              <div class="card-head"><h3>兼容性</h3><span class="more">13.2.1 – 13.4.4</span></div>
+              <p class="card-note">仅支持无混淆构建（R8 关闭）；测试版、Plus 与 Group 版不支持。</p>
+            </section>
+
+            <div class="app-foot">TELE-FUCK 13.4.4-1 · 仅本地 · OPEN SOURCE</div>
+
+            <nav class="b-nav">
+              <button class="active"><svg class="ic"><use href="#i-home"/></svg><span>概览</span></button>
+              <button><svg class="ic"><use href="#i-sliders"/></svg><span>功能</span></button>
+              <button><svg class="ic"><use href="#i-doc"/></svg><span>日志</span></button>
+            </nav>
+
+            <div class="c-dock">
+              <button class="active"><svg class="ic"><use href="#i-home"/></svg><span>概览</span></button>
+              <button><svg class="ic"><use href="#i-sliders"/></svg><span>功能</span></button>
+              <button><svg class="ic"><use href="#i-doc"/></svg><span>日志</span></button>
+            </div>
+
+            <div class="d-statusline"><span><b>●</b> SYS.ONLINE</span><span>LSPOSED 3/3</span><span>v13.4.4-1</span></div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="phone-cap">插件 App · 概览</figcaption>
+    </figure>
+
+    <!-- ---------- Settings light ---------- -->
+    <figure class="phone-slot" data-screen="settings-light">
+      <div class="device">
+        <div class="screen theme-light settings">
+          <div class="statusbar">
+            <span class="sb-time">9:41</span>
+            <span class="sb-icons">
+              <svg class="sb-ic"><use href="#i-signal"/></svg>
+              <svg class="sb-ic"><use href="#i-wifi"/></svg>
+              <svg class="sb-battery"><use href="#i-battery"/></svg>
+            </span>
+          </div>
+          <div class="punch"></div>
+          <div class="gesture"></div>
+
+          <header class="topbar">
+            <button class="tb-btn"><svg class="ic"><use href="#i-back"/></svg></button>
+            <div class="tb-title">Tele-Fuck<small>Telegram 设置 · 13.4.4-1</small></div>
+            <button class="tb-btn"><svg class="ic"><use href="#i-more"/></svg></button>
+          </header>
+
+          <div class="settings-body">
+            <section class="summary">
+              <div>
+                <div class="eyebrow">TELE-FUCK · 模块 13.4.4-1</div>
+                <div class="summary-value"><b>12</b><span>/ 41 项已开启</span></div>
+                <div class="summary-sub">支持 Telegram 13.2.1 – 13.4.4</div>
+                <div class="d-seg"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              </div>
+              <div class="ring" style="--p:29"><span>29%</span></div>
+            </section>
+
+            <div class="search-row">
+              <div class="search"><svg class="ic"><use href="#i-search"/></svg><span>搜索 41 项功能</span></div>
+              <div class="filter-chip"><svg class="ic"><use href="#i-check"/></svg>已开启</div>
+            </div>
+
+            <div class="group-list">
+              <article class="group open" data-group="unlock">
+                <button class="group-head">
+                  <span class="gcode">01</span>
+                  <span class="gicon"><svg class="ic"><use href="#i-unlock"/></svg></span>
+                  <span class="gtext"><span class="gtitle">解锁与媒体</span><span class="gsub">8 项 · 3 项已开启</span></span>
+                  <svg class="chev"><use href="#i-chev"/></svg>
+                </button>
+                <div class="rows">
+                  <div class="row"><div class="row-text"><div class="row-title">本地会员</div><div class="row-sub">展示会员标识、专属表情与资料页样式</div></div><span class="switch" aria-checked="true"><span class="sw-thumb"></span></span></div>
+                  <div class="row"><div class="row-text"><div class="row-title">禁用安全窗口</div><div class="row-sub">允许截图与录屏，含密码页与支付页</div></div><span class="switch" aria-checked="true"><span class="sw-thumb"></span></span></div>
+                  <div class="row"><div class="row-text"><div class="row-title">解除复制和保存限制</div><div class="row-sub">受限内容可复制、可保存，转发仍看服务器</div></div><span class="switch" aria-checked="true"><span class="sw-thumb"></span></span></div>
+                  <div class="row"><div class="row-text"><div class="row-title">显示私密媒体按钮</div><div class="row-sub">私密媒体始终显示计时按钮</div></div><span class="switch" aria-checked="false"><span class="sw-thumb"></span></span></div>
+                </div>
+                <button class="showall">展开其余 4 项 ›</button>
+              </article>
+
+              <article class="group" data-group="message">
+                <button class="group-head">
+                  <span class="gcode">02</span>
+                  <span class="gicon"><svg class="ic"><use href="#i-shield"/></svg></span>
+                  <span class="gtext"><span class="gtitle">消息与隐私</span><span class="gsub">8 项 · 2 项已开启</span></span>
+                  <svg class="chev"><use href="#i-chev"/></svg>
+                </button>
+              </article>
+
+              <article class="group" data-group="time">
+                <button class="group-head">
+                  <span class="gcode">03</span>
+                  <span class="gicon"><svg class="ic"><use href="#i-clock"/></svg></span>
+                  <span class="gtext"><span class="gtitle">时间与资料</span><span class="gsub">8 项 · 4 项已开启</span></span>
+                  <svg class="chev"><use href="#i-chev"/></svg>
+                </button>
+              </article>
+
+              <article class="group" data-group="ui">
+                <button class="group-head">
+                  <span class="gcode">04</span>
+                  <span class="gicon"><svg class="ic"><use href="#i-layout"/></svg></span>
+                  <span class="gtext"><span class="gtitle">界面</span><span class="gsub">8 项 · 1 项已开启</span></span>
+                  <svg class="chev"><use href="#i-chev"/></svg>
+                </button>
+              </article>
+
+              <article class="group" data-group="input">
+                <button class="group-head">
+                  <span class="gcode">05</span>
+                  <span class="gicon"><svg class="ic"><use href="#i-send"/></svg></span>
+                  <span class="gtext"><span class="gtitle">发送与输入</span><span class="gsub">9 项 · 2 项已开启</span></span>
+                  <svg class="chev"><use href="#i-chev"/></svg>
+                </button>
+              </article>
+            </div>
+
+            <div class="list-foot">Telegram 13.4.4 · 模块 13.4.4-1<br>修改立即生效，不需要重启 Telegram</div>
+          </div>
+
+          <footer class="quickbar">
+            <button class="q q-primary"><svg class="ic"><use href="#i-check"/></svg><span>全部开启</span></button>
+            <button class="q"><svg class="ic"><use href="#i-close"/></svg><span>全部关闭</span></button>
+            <button class="q"><svg class="ic"><use href="#i-download"/></svg><span>导出日志</span></button>
+          </footer>
+        </div>
+      </div>
+      <figcaption class="phone-cap">Telegram 设置 · 浅色</figcaption>
+    </figure>
+
+    <!-- ---------- Settings dark ---------- -->
+    <figure class="phone-slot" data-screen="settings-dark">
+      <div class="device">
+        <div class="screen theme-dark settings">
+          <div class="statusbar">
+            <span class="sb-time">9:41</span>
+            <span class="sb-icons">
+              <svg class="sb-ic"><use href="#i-signal"/></svg>
+              <svg class="sb-ic"><use href="#i-wifi"/></svg>
+              <svg class="sb-battery"><use href="#i-battery"/></svg>
+            </span>
+          </div>
+          <div class="punch"></div>
+          <div class="gesture"></div>
+
+          <header class="topbar">
+            <button class="tb-btn"><svg class="ic"><use href="#i-back"/></svg></button>
+            <div class="tb-title">Tele-Fuck<small>Telegram 设置 · 13.4.4-1</small></div>
+            <button class="tb-btn"><svg class="ic"><use href="#i-more"/></svg></button>
+          </header>
+
+          <div class="settings-body">
+            <section class="summary">
+              <div>
+                <div class="eyebrow">TELE-FUCK · 模块 13.4.4-1</div>
+                <div class="summary-value"><b>12</b><span>/ 41 项已开启</span></div>
+                <div class="summary-sub">支持 Telegram 13.2.1 – 13.4.4</div>
+                <div class="d-seg"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              </div>
+              <div class="ring" style="--p:29"><span>29%</span></div>
+            </section>
+
+            <div class="search-row">
+              <div class="search"><svg class="ic"><use href="#i-search"/></svg><span>搜索 41 项功能</span></div>
+              <div class="filter-chip"><svg class="ic"><use href="#i-check"/></svg>已开启</div>
+            </div>
+
+            <div class="group-list">
+              <article class="group open" data-group="unlock">
+                <button class="group-head">
+                  <span class="gcode">01</span>
+                  <span class="gicon"><svg class="ic"><use href="#i-unlock"/></svg></span>
+                  <span class="gtext"><span class="gtitle">解锁与媒体</span><span class="gsub">8 项 · 3 项已开启</span></span>
+                  <svg class="chev"><use href="#i-chev"/></svg>
+                </button>
+                <div class="rows">
+                  <div class="row"><div class="row-text"><div class="row-title">本地会员</div><div class="row-sub">展示会员标识、专属表情与资料页样式</div></div><span class="switch" aria-checked="true"><span class="sw-thumb"></span></span></div>
+                  <div class="row"><div class="row-text"><div class="row-title">禁用安全窗口</div><div class="row-sub">允许截图与录屏，含密码页与支付页</div></div><span class="switch" aria-checked="true"><span class="sw-thumb"></span></span></div>
+                  <div class="row"><div class="row-text"><div class="row-title">解除复制和保存限制</div><div class="row-sub">受限内容可复制、可保存，转发仍看服务器</div></div><span class="switch" aria-checked="true"><span class="sw-thumb"></span></span></div>
+                  <div class="row"><div class="row-text"><div class="row-title">显示私密媒体按钮</div><div class="row-sub">私密媒体始终显示计时按钮</div></div><span class="switch" aria-checked="false"><span class="sw-thumb"></span></span></div>
+                </div>
+                <button class="showall">展开其余 4 项 ›</button>
+              </article>
+
+              <article class="group" data-group="message">
+                <button class="group-head">
+                  <span class="gcode">02</span>
+                  <span class="gicon"><svg class="ic"><use href="#i-shield"/></svg></span>
+                  <span class="gtext"><span class="gtitle">消息与隐私</span><span class="gsub">8 项 · 2 项已开启</span></span>
+                  <svg class="chev"><use href="#i-chev"/></svg>
+                </button>
+              </article>
+
+              <article class="group" data-group="time">
+                <button class="group-head">
+                  <span class="gcode">03</span>
+                  <span class="gicon"><svg class="ic"><use href="#i-clock"/></svg></span>
+                  <span class="gtext"><span class="gtitle">时间与资料</span><span class="gsub">8 项 · 4 项已开启</span></span>
+                  <svg class="chev"><use href="#i-chev"/></svg>
+                </button>
+              </article>
+
+              <article class="group" data-group="ui">
+                <button class="group-head">
+                  <span class="gcode">04</span>
+                  <span class="gicon"><svg class="ic"><use href="#i-layout"/></svg></span>
+                  <span class="gtext"><span class="gtitle">界面</span><span class="gsub">8 项 · 1 项已开启</span></span>
+                  <svg class="chev"><use href="#i-chev"/></svg>
+                </button>
+              </article>
+
+              <article class="group" data-group="input">
+                <button class="group-head">
+                  <span class="gcode">05</span>
+                  <span class="gicon"><svg class="ic"><use href="#i-send"/></svg></span>
+                  <span class="gtext"><span class="gtitle">发送与输入</span><span class="gsub">9 项 · 2 项已开启</span></span>
+                  <svg class="chev"><use href="#i-chev"/></svg>
+                </button>
+              </article>
+            </div>
+
+            <div class="list-foot">Telegram 13.4.4 · 模块 13.4.4-1<br>修改立即生效，不需要重启 Telegram</div>
+          </div>
+
+          <footer class="quickbar">
+            <button class="q q-primary"><svg class="ic"><use href="#i-check"/></svg><span>全部开启</span></button>
+            <button class="q"><svg class="ic"><use href="#i-close"/></svg><span>全部关闭</span></button>
+            <button class="q"><svg class="ic"><use href="#i-download"/></svg><span>导出日志</span></button>
+          </footer>
+        </div>
+      </div>
+      <figcaption class="phone-cap">Telegram 设置 · 深色</figcaption>
+    </figure>
+
+  </div>
+</div>
+
+<script src="mockup.js"></script>
+</body>
+</html>

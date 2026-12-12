@@ -1,0 +1,426 @@
+/* ============================================================
+   Direction D · Neon Terminal
+   ============================================================ */
+body[data-concept="d"] { --board-accent: #00e5a0; }
+
+body[data-concept="d"] .screen.theme-light {
+  --bg: #f2f5f6;
+  background-image:
+    linear-gradient(rgba(0, 80, 60, .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 80, 60, .045) 1px, transparent 1px);
+  background-size: 26px 26px;
+  background-color: #f2f5f6;
+  --surface: #ffffff;
+  --surface-2: #eaf0f1;
+  --text: #08110e;
+  --text-2: #2b3a35;
+  --text-3: #647772;
+  --line: rgba(7, 20, 16, .11);
+  --accent: #008f6e;
+  --accent-2: #6d28d9;
+  --ok: #008f6e;
+  --chip: #e2f6ef;
+  --hero: linear-gradient(150deg, #ffffff 0%, #f0fbf7 100%);
+  --hero-ink: #08110e;
+  --hero-sub: #3e5952;
+  --hero-meta: #6a8079;
+  --hero-eyebrow: #00795d;
+  --hero-orb: rgba(0, 168, 132, .07);
+  --hero-shadow: 0 0 0 1px rgba(0, 143, 110, .14), 0 12px 30px rgba(8, 40, 32, .07);
+  --hero-btn: #00a884;
+  --hero-btn-ink: #ffffff;
+  --hero-ghost: #e6f7f1;
+  --hero-ghost-line: rgba(0, 143, 110, .18);
+  --live-bg: #e3f7f0;
+  --live-ink: #00795d;
+  --live-dot: #00a884;
+  --switch-track: #d9e3e2;
+  --switch-on: #00a884;
+  --ring-color: #008f6e;
+  --ring-track: #d7e8e4;
+  --ring-bg: #ffffff;
+  --gesture: rgba(7, 20, 16, .26);
+  --quickbar-bg: rgba(255, 255, 255, .96);
+  --r-card: 14px;
+  --r-hero: 16px;
+  --r-btn: 8px;
+  --r-chip: 5px;
+  --r-pill: 10px;
+  --r-icon: 8px;
+  --shadow-card: 0 0 0 1px rgba(7, 20, 16, .03), 0 8px 20px rgba(8, 40, 32, .04);
+}
+
+body[data-concept="d"] .screen.theme-dark {
+  --bg: #05070a;
+  background-image:
+    linear-gradient(rgba(0, 229, 160, .04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 229, 160, .04) 1px, transparent 1px);
+  background-size: 26px 26px;
+  background-color: #05070a;
+  --surface: #0c1116;
+  --surface-2: #111820;
+  --text: #e6edf3;
+  --text-2: #b7c4cf;
+  --text-3: #6e7d88;
+  --line: rgba(255, 255, 255, .075);
+  --accent: #00e5a0;
+  --accent-2: #8b5cf6;
+  --ok: #00e5a0;
+  --chip: rgba(0, 229, 160, .08);
+  --hero: linear-gradient(150deg, #0b1512 0%, #090e13 100%);
+  --hero-ink: #eafff6;
+  --hero-sub: #9fc9bb;
+  --hero-meta: #6e8e83;
+  --hero-eyebrow: #00e5a0;
+  --hero-orb: rgba(0, 229, 160, .08);
+  --hero-shadow: 0 0 0 1px rgba(0, 229, 160, .12), 0 16px 36px rgba(0, 0, 0, .45);
+  --hero-btn: #00e5a0;
+  --hero-btn-ink: #04110c;
+  --hero-ghost: rgba(0, 229, 160, .06);
+  --hero-ghost-line: rgba(0, 229, 160, .24);
+  --live-bg: rgba(0, 229, 160, .08);
+  --live-ink: #7fffd2;
+  --live-dot: #00e5a0;
+  --switch-track: #1b252d;
+  --switch-on: #00e5a0;
+  --ring-color: #00e5a0;
+  --ring-track: rgba(0, 229, 160, .16);
+  --ring-bg: #0b1217;
+  --gesture: rgba(255, 255, 255, .25);
+  --quickbar-bg: rgba(5, 7, 10, .97);
+  --r-card: 14px;
+  --r-hero: 16px;
+  --r-btn: 8px;
+  --r-chip: 5px;
+  --r-pill: 10px;
+  --r-icon: 8px;
+  --shadow-card: 0 0 0 1px rgba(0, 229, 160, .03), 0 12px 28px rgba(0, 0, 0, .32);
+}
+
+/* ---------- shared terminal touches ---------- */
+body[data-concept="d"] .eyebrow {
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  letter-spacing: 1.5px;
+}
+body[data-concept="d"] .statusbar {
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 11px;
+}
+body[data-concept="d"] .sb-time { font-size: 11px; letter-spacing: .6px; }
+body[data-concept="d"] .app-title {
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 26px;
+  letter-spacing: -.6px;
+  text-transform: uppercase;
+}
+body[data-concept="d"] .app-title::after {
+  content: "_";
+  color: var(--accent);
+  animation: none;
+}
+body[data-concept="d"] .app-sub { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 8px; letter-spacing: .5px; }
+body[data-concept="d"] .brand { display: none; }
+body[data-concept="d"] .d-seg { display: flex; }
+body[data-concept="d"] .ring { display: none; }
+
+.d-seg {
+  display: none;
+  gap: 3px;
+  margin-top: 10px;
+  width: 100%;
+}
+.d-seg i {
+  flex: 1;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--line);
+}
+.d-seg i.on {
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+/* ---------- app ---------- */
+body[data-concept="d"] .app-body { padding: 0 14px 26px; }
+body[data-concept="d"] .app-head { padding: 7px 2px 12px; }
+body[data-concept="d"] .icon-btn {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+}
+body[data-concept="d"] .app-hero { padding: 15px 15px 16px; }
+body[data-concept="d"] .app-hero::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  right: 14px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ff5c8a;
+  box-shadow: -10px 0 0 #f5c542, -20px 0 0 #00e5a0;
+  opacity: .75;
+}
+body[data-concept="d"] .app-hero::after {
+  width: 190px;
+  height: 190px;
+  right: -100px;
+  bottom: -120px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
+}
+body[data-concept="d"] .app-hero h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 12px 0 5px;
+  letter-spacing: .2px;
+}
+body[data-concept="d"] .app-hero h2 .big {
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 40px;
+  line-height: .9;
+  font-weight: 700;
+  letter-spacing: -1.5px;
+  color: var(--accent);
+  text-shadow: 0 0 22px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+body[data-concept="d"] .app-hero h2 .big + span { font-size: 11px; color: var(--hero-ink); }
+body[data-concept="d"] .app-hero h2 br { display: none; }
+body[data-concept="d"] .app-hero h2 .h2-tail { display: none; }
+body[data-concept="d"] .live { border-radius: 4px; font-family: "Cascadia Mono", "Consolas", monospace; font-size: 8px; letter-spacing: .5px; }
+body[data-concept="d"] .hero-meta { font-family: "Cascadia Mono", "Consolas", monospace; }
+body[data-concept="d"] .btn { border-radius: 6px; font-size: 9.5px; }
+body[data-concept="d"] .btn.primary { box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 28%, transparent); }
+body[data-concept="d"] .tile {
+  min-height: 72px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 10%, var(--line));
+}
+body[data-concept="d"] .tile-ic {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+body[data-concept="d"] .tile b { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 9px; letter-spacing: .2px; }
+body[data-concept="d"] .card { padding: 12px 12px; }
+body[data-concept="d"] .card-head h3 { font-size: 10.5px; font-family: "Cascadia Mono", "Consolas", monospace; letter-spacing: .3px; }
+body[data-concept="d"] .card-head .more { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 8px; }
+body[data-concept="d"] .step .num {
+  border-radius: 4px;
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  color: var(--accent);
+  width: 21px;
+  height: 18px;
+  flex-basis: 21px;
+  font-size: 8px;
+}
+body[data-concept="d"] .step b { font-size: 10px; }
+body[data-concept="d"] .step p { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 7.5px; letter-spacing: .1px; }
+body[data-concept="d"] .chip { border-radius: 4px; font-family: "Cascadia Mono", "Consolas", monospace; font-size: 8px; }
+body[data-concept="d"] .ver { border-radius: 3px; }
+body[data-concept="d"] .change p { font-size: 8.5px; }
+body[data-concept="d"] .app-foot {
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 7px;
+  letter-spacing: .6px;
+  color: var(--text-3);
+}
+
+body[data-concept="d"] .d-statusline {
+  display: flex;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26px;
+  padding: 0 14px;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 7px;
+  letter-spacing: .5px;
+  color: var(--text-3);
+  z-index: 44;
+}
+body[data-concept="d"] .d-statusline b { color: var(--accent); font-weight: 500; }
+
+/* ---------- settings ---------- */
+body[data-concept="d"] .settings .topbar {
+  height: 48px;
+  flex-basis: 48px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+}
+body[data-concept="d"] .settings .tb-btn {
+  width: 32px;
+  height: 32px;
+  flex-basis: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text-2);
+}
+body[data-concept="d"] .settings .tb-title {
+  text-align: left;
+  padding-left: 6px;
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 11px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+body[data-concept="d"] .settings .tb-title small {
+  display: block;
+  margin-top: 2px;
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: var(--text-3);
+}
+body[data-concept="d"] .settings-body { height: 760px; padding: 0 12px; }
+body[data-concept="d"] .settings-body::after { display: none; }
+body[data-concept="d"] .summary {
+  display: block;
+  padding: 14px 14px 13px;
+  border-radius: var(--r-hero);
+}
+body[data-concept="d"] .summary::before {
+  content: "SYS.SUMMARY  //  ENABLED";
+  display: block;
+  margin-bottom: 8px;
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 7px;
+  letter-spacing: 1.2px;
+  color: var(--accent);
+  opacity: .85;
+}
+body[data-concept="d"] .summary::after {
+  width: 210px;
+  height: 210px;
+  right: -100px;
+  top: -120px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
+}
+body[data-concept="d"] .summary .eyebrow { display: none; }
+body[data-concept="d"] .summary-value { margin-top: 0; }
+body[data-concept="d"] .summary-value b {
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -1.8px;
+  color: var(--accent);
+  text-shadow: 0 0 20px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+body[data-concept="d"] .summary-value span {
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 9px;
+  letter-spacing: .5px;
+  color: var(--hero-sub);
+}
+body[data-concept="d"] .summary-sub {
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 7.5px;
+  letter-spacing: .3px;
+  margin-top: 5px;
+}
+body[data-concept="d"] .summary .d-seg { margin-top: 9px; }
+body[data-concept="d"] .search {
+  height: 38px;
+  border-radius: 6px;
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 9px;
+  letter-spacing: .2px;
+}
+body[data-concept="d"] .search .ic { display: none; }
+body[data-concept="d"] .search::before {
+  content: ">";
+  color: var(--accent);
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+body[data-concept="d"] .filter-chip {
+  height: 38px;
+  border-radius: 6px;
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 8px;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+body[data-concept="d"] .group { border-radius: 12px; }
+body[data-concept="d"] .group-head { padding: 9px 11px; gap: 9px; }
+body[data-concept="d"] .gicon { display: none; }
+body[data-concept="d"] .gcode {
+  display: block;
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 8px;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: 3px;
+  padding: 3px 4px;
+  flex: 0 0 auto;
+  line-height: 1;
+}
+body[data-concept="d"] .gtitle { font-size: 12.5px; letter-spacing: .2px; }
+body[data-concept="d"] .gsub { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 7.5px; letter-spacing: .2px; }
+body[data-concept="d"] .row { min-height: 51px; padding: 7px 11px 7px 13px; }
+body[data-concept="d"] .row-title { font-size: 12px; }
+body[data-concept="d"] .row-sub { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 8px; }
+body[data-concept="d"] .row:has(.switch[aria-checked="true"])::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 9px var(--accent);
+}
+body[data-concept="d"] .showall { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 8px; letter-spacing: .4px; }
+body[data-concept="d"] .switch { width: 42px; height: 24px; flex-basis: 42px; border-radius: 5px; }
+body[data-concept="d"] .sw-thumb {
+  width: 20px;
+  height: 20px;
+  top: 2px;
+  left: 2px;
+  border-radius: 3px;
+  background: #c8d4d4;
+  box-shadow: none;
+}
+body[data-concept="d"] .screen.theme-dark .sw-thumb { background: #c9d6d6; }
+body[data-concept="d"] .switch[aria-checked="true"] { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent); }
+body[data-concept="d"] .switch[aria-checked="true"] .sw-thumb { transform: translateX(18px); background: #04110c; }
+body[data-concept="d"] .quickbar {
+  height: 76px;
+  padding: 5px 10px 0;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  gap: 5px;
+}
+body[data-concept="d"] .q {
+  height: 38px;
+  border-radius: 6px;
+  border-color: var(--line);
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 8.5px;
+  letter-spacing: .2px;
+}
+body[data-concept="d"] .q-primary {
+  background: var(--accent);
+  color: #04110c;
+  border-color: transparent;
+  font-weight: 700;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+body[data-concept="d"] .q-primary .ic { color: #04110c; }
+body[data-concept="d"] .screen.theme-light .q-primary { color: #ffffff; }
+body[data-concept="d"] .screen.theme-light .q-primary .ic { color: #ffffff; }
+body[data-concept="d"] .switch { flex-shrink: 0; }
