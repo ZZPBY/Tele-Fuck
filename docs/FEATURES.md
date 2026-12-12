@@ -42,14 +42,18 @@
 | 隐藏代理赞助商 | `hideProxySponsor` | 开 | `MessagesController(int)` 构造器、`#checkPromoInfoInternal`、`#addDialogToItsFolder` | 3 |
 | 禁止跳转到下一个频道 | `disableJumpingToNextChannel` | 开 | `ChatActivity#animateToNextChat`、匿名 `GridLayoutManagerFixed#scrollVerticallyBy`（运行时枚举内部类，不写死 `$N`） | 2 |
 | 最近贴纸数量 | `customRecentStickersNumber` | 开 | `MessagesController(int)` 构造器、`#updateConfig`、`MediaDataController#getRecentStickers` | 3 |
-| 防撤回消息 | `blockRecallMessage` | 开 | `MessagesController#processUpdateArray`、`#deleteMessagesByPush`、`#checkDeletingTask`、`#processLoadedDeleteTask` | 4 |
+| 防撤回消息 | `blockRecallMessage` | 开 | `MessagesController#processUpdateArray`、`#deleteMessagesByPush`、`#checkDeletingTask`、`#processLoadedDeleteTask`、`ChatMessageCell#measureTime`、`#onDraw` | 6 |
 
 **风险/边界**
 - 检查更新：release 构建里 `checkAppUpdate` 本来就早退，收益主要在 beta/standalone。
 - 同时删除对方消息：改的是删除确认框里复选框的**默认勾选**；`View.mListenerInfo` 读不到监听器时
   退回 `performClick()`，两路都失败则保持未勾选（宁可不生效也不误导）。
 - 防撤回：**最小可用版**——拦下 3 类删除更新 + 推送删除 + 自己的删除任务循环，消息在本地列表
-  不再消失，并**整条淡化 + 右下角标红「已删除」**（消息本体留在本地库里，重启不丢；记录清单也按账号落盘到 `TeleFuckData/blockrecall-a<账号>.tsv`）；无规则引擎、无记录页；`TL_updateDeleteScheduledMessages`
+  不再消失；视觉上在**原生时间行**标红「已撤回」，并沿宿主 `currentBackgroundDrawable.makePath()`
+  得到的**气泡 Path** 画一圈主题红色细边（边缘/圆角/尾巴都紧贴气泡，不是矩形蒙层）。这两个标记只看
+  `BLOCKED` 记录、**不受开关影响**：关掉开关后已拦下的旧消息仍会标记，新撤回则恢复原生删除。
+  （消息本体留在本地库里，重启不丢；记录清单也按账号落盘到 `TeleFuckData/blockrecall-a<账号>.tsv`）；
+  无规则引擎、无记录页；`TL_updateDeleteScheduledMessages`
   （删已排期消息）未拦；媒体清理任务（media=1）照常执行。
 - 最近贴纸数量：数量是类内常量 `COUNT=100`，显示与存储上限一起放开（默认硬上限是 20）。
 

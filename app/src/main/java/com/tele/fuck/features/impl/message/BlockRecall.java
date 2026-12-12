@@ -1,7 +1,7 @@
 package com.tele.fuck.features.impl.message;
 
 import android.content.Context;
-import android.graphics.Typeface;
+import android.graphics.Path;
 import android.text.style.ForegroundColorSpan;
 import android.text.Spanned;
 import android.text.SpannableStringBuilder;
@@ -74,10 +74,12 @@ public final class BlockRecall extends Feature {
     private static final Map<String, java.util.LinkedHashSet<Integer>> BLOCKED = new ConcurrentHashMap<>();
     /** account:dialogId → 被拦下的「清空到某条」水位。 */
     private static final Map<String, Integer> CLEARED_TO = new ConcurrentHashMap<>();
+    /** 有被拦消息记录的账号；渲染钩子先用它快速跳过没有任何记录的账号。 */
+    private static final java.util.Set<Integer> ACCOUNTS_WITH_RECORDS = ConcurrentHashMap.newKeySet();
 
     public BlockRecall() {
         super(ID, "防撤回消息",
-                "消息被对方撤回后仍保留，并淡化显示 + 右下角标红「已删除」（重启不丢；自毁计时消息也会保留）",
+                "消息被对方撤回后仍保留，并在时间行标红「已撤回」（关闭开关后已拦下的消息仍会标记，新的撤回恢复正常）",
                 true, GROUP_MESSAGE);
     }
 
@@ -263,6 +265,7 @@ public final class BlockRecall extends Feature {
             return;
         }
         ensureLoaded();
+        ACCOUNTS_WITH_RECORDS.add(account);
         String key = key(account, dialogId);
         java.util.LinkedHashSet<Integer> recorded = BLOCKED.get(key);
         if (recorded == null) {
@@ -295,55 +298,58 @@ public final class BlockRecall extends Feature {
         }
     }
 
-            // ------------------------------------------------------------------
-    // 锚点 5：被撤回消息的视觉标记（整条淡化 + 右下角红色「已删除」）
+    // ------------------------------------------------------------------
+    // 锚点 5：被撤回消息的视觉标记
+    //
+    // 1) 时间行：把主题红色「已撤回」拼进 currentTimeString，并加宽 timeWidth /
+    //    timeTextWidth，由宿主自己排版——位置、字号、与浏览量/时间的顺序都和原生一致。
+    // 2) 气泡：用当前 currentBackgroundDrawable.makePath() 拿到宿主画气泡的 Path，
+    //    沿这条 Path 画一圈主题红色细边，而不是画覆盖整块区域的矩形：
+    //    边缘、圆角和气泡尾巴都会紧贴气泡本身。
+    //
+    // 两个标记只取决于「这条消息是否被拦过」（BLOCKED 记录），不再受开关影响：
+    // 开关只控制是否拦新的撤回；关闭后旧消息仍保留标记，避免它们看起来像普通消息。
     // ------------------------------------------------------------------
 
     private static final String CHAT_MESSAGE_CELL = "org.telegram.ui.Cells.ChatMessageCell";
     private static final String THEME = "org.telegram.ui.ActionBar.Theme";
-    private static final String MARK_TEXT = "已删除";
+    private static final String MARK_TEXT = "已撤回";
 
-    private static volatile Paint scrimPaint;
-    private static volatile Paint textPaint;
+    private static volatile Paint bubbleOutline;
     private static volatile float density = -1f;
-    private static volatile boolean darkTheme;
 
     private int installCellMark(Hooks hooks) throws Throwable {
-        // 「已删除」照参考实现（TAuxiliary 的 C1100）的做法：把红色文字直接拼进
-        // currentTimeString，并加宽 timeWidth / timeTextWidth，让宿主自己排版——
-        // 位置、字号、与浏览量/时间的先后顺序都和原生时间行完全一致。
         Method measureTime = hooks.anyMethod(CHAT_MESSAGE_CELL, "measureTime", 1);
         hooks.hook(measureTime, "tf." + ID + ".time", chain -> {
             Object result = chain.proceed();
-            if (hooks.on(ID)) {
-                try {
-                    markTimeString(hooks, chain.getThisObject(), chain.getArg(0));
-                } catch (Throwable ignored) {
-                    // 加标记失败不影响聊天
-                }
+            try {
+                markTimeString(hooks, chain.getThisObject(), chain.getArg(0));
+            } catch (Throwable ignored) {
+                // 加标记失败不影响聊天
             }
             return result;
         });
 
-        // 淡化：在气泡范围蒙一层很轻的色调（深浅主题各自取色），不改布局
         Method onDraw = hooks.anyMethod(CHAT_MESSAGE_CELL, "onDraw", 1);
-        hooks.hook(onDraw, "tf." + ID + ".fade", chain -> {
+        hooks.hook(onDraw, "tf." + ID + ".outline", chain -> {
             Object result = chain.proceed();
-            if (hooks.on(ID)) {
-                try {
-                    drawFade(hooks, chain.getThisObject(), chain.getArg(0));
-                } catch (Throwable ignored) {
-                    // 淡化失败不影响聊天
-                }
+            try {
+                drawBubbleOutline(hooks, chain.getThisObject(), chain.getArg(0));
+            } catch (Throwable ignored) {
+                // 描边失败不影响聊天
             }
             return result;
         });
         return 2;
     }
 
-    /** 参考实现：把红色「已删除」拼进时间串，并加宽时间区以容纳它。 */
+    /** 把主题红色「已撤回」拼进时间串，并加宽时间区以容纳它。 */
     private static void markTimeString(Hooks hooks, Object cell, Object message) throws Throwable {
         if (cell == null || message == null) {
+            return;
+        }
+        int account = hooks.getInt(cell, "currentAccount", 0);
+        if (!hasBlocked(account)) {
             return;
         }
         Object current = hooks.get(cell, "currentTimeString");
@@ -358,7 +364,6 @@ public final class BlockRecall extends Feature {
         if (!(idValue instanceof Number) || !(dialogValue instanceof Number)) {
             return;
         }
-        int account = hooks.getInt(cell, "currentAccount", 0);
         if (!isBlocked(account, ((Number) dialogValue).longValue(), ((Number) idValue).intValue())) {
             return;
         }
@@ -405,9 +410,16 @@ public final class BlockRecall extends Feature {
         return 0xFFCC0000;
     }
 
-    /** 淡化：只在气泡范围蒙一层很轻的色调。 */
-    private static void drawFade(Hooks hooks, Object cell, Object canvasArg) {
+    /**
+     * 沿气泡自身的 Path 画一条主题红色细边：
+     * 既不是矩形蒙层，也不会盖住气泡内容，边缘/圆角/尾巴都紧贴气泡。
+     */
+    private static void drawBubbleOutline(Hooks hooks, Object cell, Object canvasArg) {
         if (cell == null || !(canvasArg instanceof Canvas)) {
+            return;
+        }
+        int account = hooks.getInt(cell, "currentAccount", 0);
+        if (!hasBlocked(account)) {
             return;
         }
         Object message = hooks.call(cell, "getMessageObject");
@@ -419,47 +431,27 @@ public final class BlockRecall extends Feature {
         if (!(idValue instanceof Number) || !(dialogValue instanceof Number)) {
             return;
         }
-        int account = hooks.getInt(cell, "currentAccount", 0);
         if (!isBlocked(account, ((Number) dialogValue).longValue(), ((Number) idValue).intValue())) {
             return;
         }
         Object drawable = hooks.get(cell, "currentBackgroundDrawable");
-        Object bounds = drawable == null ? null : hooks.call(drawable, "getBounds");
-        if (bounds == null) {
+        if (drawable == null) {
             return;
         }
-        int left = hooks.getInt(bounds, "left", 0);
-        int top = hooks.getInt(bounds, "top", 0);
-        int right = hooks.getInt(bounds, "right", 0);
-        int bottom = hooks.getInt(bounds, "bottom", 0);
-        if (right <= left || bottom <= top) {
+        Object pathValue = hooks.call(drawable, "makePath");
+        if (!(pathValue instanceof Path)) {
             return;
         }
-        float dp = density(hooks, cell);
-        Paint tint = scrimPaint();
-        tint.setColor(isDarkTheme(hooks) ? 0x14FFFFFF : 0x14000000);
-        ((Canvas) canvasArg).drawRoundRect(left, top, right, bottom, 10 * dp, 10 * dp, tint);
+        int red = markColor(hooks);
+        Paint stroke = bubbleOutline();
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeWidth(dp(hooks, cell) * 1.2f);
+        stroke.setColor((red & 0x00FFFFFF) | 0x66000000);
+        ((Canvas) canvasArg).drawPath((Path) pathValue, stroke);
     }
 
-    /** 宿主时间的字号（Theme.chat_timePaint.getTextSize()），拿不到就按 13sp 估算。 */
-    private static float timeTextSize(Hooks hooks, float dp) {
-        try {
-            Object paint = hooks.getStatic(THEME, "chat_timePaint");
-            Object size = hooks.call(paint, "getTextSize");
-            if (size instanceof Number && ((Number) size).floatValue() > 0) {
-                return ((Number) size).floatValue();
-            }
-        } catch (Throwable ignored) {
-            // 取不到就用估算值
-        }
-        return 13 * dp;
-    }
-
-    private static float floatOf(Object value, float fallback) {
-        return value instanceof Number ? ((Number) value).floatValue() : fallback;
-    }
-
-    private static float density(Hooks hooks, Object cell) {
+    /** 屏幕密度，用于描边宽度；取不到按 3 倍屏估算。 */
+    private static float dp(Hooks hooks, Object cell) {
         float local = density;
         if (local > 0) {
             return local;
@@ -482,39 +474,15 @@ public final class BlockRecall extends Feature {
         return local;
     }
 
-
-    private static Paint scrimPaint() {
-        Paint local = scrimPaint;
+    private static Paint bubbleOutline() {
+        Paint local = bubbleOutline;
         if (local == null) {
             local = new Paint(Paint.ANTI_ALIAS_FLAG);
-            scrimPaint = local;
+            bubbleOutline = local;
         }
         return local;
     }
 
-    private static Paint textPaint(float dp) {
-        Paint local = textPaint;
-        if (local == null) {
-            local = new Paint(Paint.ANTI_ALIAS_FLAG);
-            local.setTypeface(Typeface.DEFAULT_BOLD);
-            textPaint = local;
-        }
-        // 字号在 drawMark 里按宿主时间字号设置（timeTextSize），这里只保证红色
-        local.setColor(0xFFE53935);
-        return local;
-    }
-
-    private static boolean isDarkTheme(Hooks hooks) {
-        try {
-            Object dark = hooks.callStatic(THEME, "isCurrentThemeDark");
-            if (dark instanceof Boolean) {
-                darkTheme = (Boolean) dark;
-            }
-        } catch (Throwable ignored) {
-            // 取不到沿用上次的值
-        }
-        return darkTheme;
-    }
 // ------------------------------------------------------------------
     // 本地持久化：被拦下的消息清单（重启不丢）
     // ------------------------------------------------------------------
@@ -642,6 +610,7 @@ public final class BlockRecall extends Feature {
         if (ids.isEmpty()) {
             return;
         }
+        ACCOUNTS_WITH_RECORDS.add(account);
         String key = key(account, dialogId);
         java.util.LinkedHashSet<Integer> recorded = BLOCKED.get(key);
         if (recorded == null) {
@@ -777,6 +746,12 @@ public final class BlockRecall extends Feature {
         synchronized (recorded) {
             return recorded.contains(Integer.valueOf(messageId));
         }
+    }
+
+    /** 该账号有没有任何被拦记录；没有时渲染钩子直接跳过，避免每帧做反射。 */
+    private static boolean hasBlocked(int account) {
+        ensureLoaded();
+        return ACCOUNTS_WITH_RECORDS.contains(account);
     }
 
     /** 某对话被拦下的「清空到」水位；0 表示没有。 */
