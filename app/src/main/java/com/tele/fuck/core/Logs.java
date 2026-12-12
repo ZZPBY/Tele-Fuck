@@ -20,9 +20,10 @@ import java.util.Locale;
  *
  * <p>为什么不用框架日志：真机上 LSPosed/Vector 的日志经常被裁剪，出了问题拿不到任何线索。</p>
  *
- * <p><b>分离规则</b>：日志按「宿主包名 + 当前账号」分文件，文件名形如
- * {@code web-a1-20261206-152343.log}（{@code web} = {@code org.telegram.messenger.web}，
- * {@code a1} = 账号 1）。同一个进程里切换账号时自动换新文件，不会串。</p>
+ * <p><b>文件名</b>：统一为 {@code Tele-Fuck-log.log}（宿主侧落盘文件为
+ * {@code Tele-Fuck-log-<启动时间>.log}）。早期版本会按客户端/账号拆成
+ * {@code web-a1-...}，但模块刚加载时取不到账号，实际总是 {@code unknown-a-1.log}；
+ * 13.4.6-1 起改为固定文件名，App 的「查看日志」只展示这一份。</p>
  *
  * <p><b>落盘位置</b>：{@code Android/data/<宿主包名>/files/TeleFuckLogs/}
  * （文件管理器可直接进；模块 App 的「日志」页也能通过文件选择器打开查看）。
@@ -50,7 +51,6 @@ public final class Logs {
     private static final Object LOCK = new Object();
 
     private static volatile long startedAt = System.currentTimeMillis();
-    private static volatile String sessionKey = "";
     private static volatile File sessionFile;
     private static volatile long lastFlush;
 
@@ -58,47 +58,22 @@ public final class Logs {
     }
 
     // ------------------------------------------------------------------
-    // 会话标识：平台 + 账号
+    // 日志文件标识
     // ------------------------------------------------------------------
 
-    /** 例如 {@code web-a1}；取不到账号时是 {@code web}。 */
+    /** 统一日志文件名（最终文件为 {@code Tele-Fuck-log.log}）。 */
+    public static final String DEFAULT_KEY = "Tele-Fuck-log";
+
+    /**
+     * 统一的日志文件名 key（最终文件为 {@code Tele-Fuck-log.log}）。
+     *
+     * <p>13.4.6-1 之前 key 是「平台-a账号」，而模块刚加载时宿主 Context / 账号还没就绪，
+     * 首次算出的 {@code unknown-a-1} 会被缓存整个进程，App 里就一直是
+     * {@code unknown-a-1.log}。现在不再按客户端/账号拆文件：所有日志写同一个
+     * {@code Tele-Fuck-log.log}，App 的「查看日志」只展示这一份，导出/清空也针对它。</p>
+     */
     public static String sessionKey() {
-        String cached = sessionKey;
-        if (!cached.isEmpty()) {
-            return cached;
-        }
-        String key = platformTag() + "-a" + accountId();
-        sessionKey = key;
-        return key;
-    }
-
-    /** 宿主包名后缀：org.telegram.messenger → messenger，.web → web。 */
-    public static String platformTag() {
-        try {
-            Context context = Prefs.appContext();
-            if (context != null) {
-                String pkg = context.getPackageName();
-                int dot = pkg.lastIndexOf('.');
-                return dot >= 0 ? pkg.substring(dot + 1) : pkg;
-            }
-        } catch (Throwable ignored) {
-            // 拿不到就当未知
-        }
-        return "unknown";
-    }
-
-    /** 当前账号序号（0 起）；取不到返回 -1。 */
-    public static int accountId() {
-        try {
-            Class<?> userConfig = Version.load("org.telegram.messenger.UserConfig");
-            Object value = userConfig.getField("selectedAccount").get(null);
-            if (value instanceof Integer) {
-                return (Integer) value;
-            }
-        } catch (Throwable ignored) {
-            // 登录前/混淆构建都可能取不到
-        }
-        return -1;
+        return DEFAULT_KEY;
     }
 
     // ------------------------------------------------------------------

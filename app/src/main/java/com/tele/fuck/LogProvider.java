@@ -10,6 +10,7 @@ import android.util.Log;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.Arrays;
 
 /**
  * 模块 App 侧的日志接收器。
@@ -18,8 +19,9 @@ import java.io.FileOutputStream;
  * 所以用这个 {@code ContentProvider} 做通道：{@code core.LogBridge} 每 1.5 秒
  * {@code insert} 一批新行，这里追加到 {@code getFilesDir()/logs/<key>.log}。</p>
  *
- * <p>{@code key} 由宿主侧给出（{@code Logs.sessionKey()}，形如
- * {@code web-a1-20261206-161234}），所以主版 / web 版、账号 1 / 账号 2 会自然分成不同文件。</p>
+ * <p>{@code key} 由宿主侧给出（{@code Logs.sessionKey()}，固定为
+ * {@code Tele-Fuck-log}），所以所有客户端/账号的日志都会落到同一个
+ * {@code files/logs/Tele-Fuck-log.log}；升级后第一次写入会把最近一份旧日志迁移过来。</p>
  *
  * <p>导出用的 {@link LogActivity} 直接读目录，不依赖本 Provider 的 {@code query}；
  * 这里保留 {@code query} 只是方便以后从外部（adb、别的工具）查看。</p>
@@ -39,6 +41,8 @@ public final class LogProvider extends ContentProvider {
 
     private static final String TAG = "Tele-Fuck";
     private static final String LOG_DIR = "logs";
+    /** 宿主识别不到客户端 / 账号时的默认日志名。 */
+    private static final String DEFAULT_KEY = "Tele-Fuck-log";
     private static final long MAX_FILE_BYTES = 2L * 1024 * 1024;
 
     @Override
@@ -72,7 +76,7 @@ public final class LogProvider extends ContentProvider {
             return false;
         }
         if (key == null || key.isEmpty()) {
-            key = "unknown";
+            key = DEFAULT_KEY;
         }
         if (lines == null) {
             lines = "";
@@ -83,6 +87,7 @@ public final class LogProvider extends ContentProvider {
                 return false;
             }
             File file = new File(dir, sanitize(key) + ".log");
+            migrateLegacy(dir, file);
             rotateIfNeeded(file);
             FileOutputStream out = new FileOutputStream(file, true);
             try {
@@ -187,10 +192,31 @@ public final class LogProvider extends ContentProvider {
         }
     }
 
-    /** {@code web-a1-20261206-161234} 这类 key 映射成安全文件名。 */
+    /**
+     * 旧版本日志名可能是 {@code unknown-a-1.log} / {@code web-a0.log} 等；第一次写入
+     * {@code Tele-Fuck-log.log} 时，把最新的一份旧日志改名过来，避免升级后旧日志“消失”。
+     */
+    private static void migrateLegacy(File dir, File target) {
+        if (!(DEFAULT_KEY + ".log").equals(target.getName()) || target.exists()) {
+            return;
+        }
+        File[] files = dir.listFiles((d, name) -> name.endsWith(".log")
+                && !name.endsWith(".roll.log"));
+        if (files == null || files.length == 0) {
+            return;
+        }
+        Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        for (File legacy : files) {
+            if (!legacy.getName().equals(target.getName()) && legacy.renameTo(target)) {
+                return;
+            }
+        }
+    }
+
+    /** {@code web-a1} 这类 key 映射成安全文件名；空 key 用默认名。 */
     static String sanitize(String key) {
         if (key == null || key.isEmpty()) {
-            return "unknown";
+            return DEFAULT_KEY;
         }
         StringBuilder sb = new StringBuilder(key.length());
         for (int i = 0; i < key.length(); i++) {
