@@ -35,6 +35,13 @@
             android:label="更新日志"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
 
+        <!-- 实时查看 / 导出 / 清空当前日志 -->
+        <activity
+            android:name=".LogViewActivity"
+            android:exported="false"
+            android:label="日志"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
         <!-- 日志通道一：Android 10 及更早版本 / 宿主声明了包可见性的场景 -->
         <provider
             android:name=".LogProvider"

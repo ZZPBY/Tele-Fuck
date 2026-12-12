@@ -3,7 +3,6 @@ package com.tele.fuck;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
@@ -27,24 +26,19 @@ import com.tele.fuck.ui.TfIconView;
 import com.tele.fuck.ui.TfIcons;
 import com.tele.fuck.ui.UiTokens;
 
-import java.io.File;
-import java.io.InputStream;
 import java.util.List;
 
 /**
  * 模块自己的界面（方案 A「原生 · Telegram」）。
  *
- * <p>功能开关都在 Telegram 设置里，这里只负责：装好了没有、怎么用、日志怎么导出、更新了什么。
+ * <p>功能开关都在 Telegram 设置里，这里只负责：装好了没有、怎么用、日志怎么查看、更新了什么。
  * 不依赖 res 里的 drawable，图标全部由 {@link TfIcons} 手绘，保证测试编译也不需要生成的 R。</p>
  */
 public class MainActivity extends Activity {
 
-    private static final int REQ_EXPORT = 0x5F0C3001;
-
     private UiTokens t;
     private ScrollView scroll;
     private View stepsCard;
-    private String pendingExport;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -183,7 +177,7 @@ public class MainActivity extends Activity {
     private void buildQuick(LinearLayout root) {
         LinearLayout quick = new LinearLayout(this);
         quick.setOrientation(LinearLayout.HORIZONTAL);
-        quick.addView(tile(TfIcons.DOWNLOAD, "日志导出", v -> exportLogs()),
+        quick.addView(tile(TfIcons.LIST, "查看日志", v -> openLogView()),
                 new LinearLayout.LayoutParams(0, dp(74), 1f));
         LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, dp(74), 1f);
         p2.leftMargin = dp(8);
@@ -475,116 +469,21 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------
-    // 日志导出（沿用旧逻辑）
+    // 日志（实时查看 / 导出 / 清空都在 LogViewActivity）
     // ------------------------------------------------------------------
 
-    private void exportLogs() {
-        String text = buildLogText();
-        if (text == null) {
-            toast("还没有日志：确认 LSPosed 已启用模块并重启过 Telegram；"
-                    + "模块运行后会把日志自动同步到本应用（无需打开 Telegram 设置页）");
-            return;
-        }
-        pendingExport = text;
+    private void openLogView() {
         try {
-            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType("text/plain");
-            intent.putExtra(Intent.EXTRA_TITLE, "tele-fuck-" + stamp() + ".txt");
-            startActivityForResult(intent, REQ_EXPORT);
+            startActivity(new Intent(this, LogViewActivity.class));
         } catch (Throwable t) {
-            pendingExport = null;
-            toast("打不开文件选择器：" + t);
+            toast("日志页打不开：" + t);
         }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQ_EXPORT) {
-            return;
-        }
-        String text = pendingExport;
-        pendingExport = null;
-        if (resultCode != RESULT_OK || data == null || data.getData() == null || text == null) {
-            return;
-        }
-        try {
-            java.io.OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt");
-            if (out == null) {
-                toast("无法写入所选位置");
-                return;
-            }
-            try {
-                out.write(text.getBytes("UTF-8"));
-                out.flush();
-            } finally {
-                out.close();
-            }
-            toast("日志已导出");
-        } catch (Throwable t) {
-            toast("导出失败：" + t);
-        }
-    }
-
-    private String buildLogText() {
-        java.io.File dir = new java.io.File(getFilesDir(), "logs");
-        java.io.File[] files = dir.listFiles((d, name) -> name.endsWith(".log"));
-        if (files == null || files.length == 0) {
-            return null;
-        }
-        java.util.Arrays.sort(files, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
-        StringBuilder sb = new StringBuilder();
-        sb.append("Tele-Fuck log export\n");
-        sb.append("module  : ").append(moduleVersion()).append('\n');
-        sb.append("export  : ").append(timeStamp()).append("\n\n");
-        for (java.io.File file : files) {
-            sb.append("===== ").append(file.getName()).append(" =====\n");
-            try {
-                InputStream in = new java.io.FileInputStream(file);
-                try {
-                    byte[] buffer = new byte[8192];
-                    int read;
-                    int total = 0;
-                    while ((read = in.read(buffer)) > 0 && total < 2 * 1024 * 1024) {
-                        sb.append(new String(buffer, 0, read, "UTF-8"));
-                        total += read;
-                    }
-                } finally {
-                    in.close();
-                }
-            } catch (Throwable t) {
-                sb.append("(读取失败: ").append(t).append(")\n");
-            }
-            sb.append('\n');
-        }
-        return sb.toString();
     }
 
     private boolean hasLogs() {
         java.io.File dir = new java.io.File(getFilesDir(), "logs");
         java.io.File[] files = dir.listFiles((d, name) -> name.endsWith(".log"));
         return files != null && files.length > 0;
-    }
-
-    private String moduleVersion() {
-        try {
-            android.content.pm.PackageInfo info =
-                    getPackageManager().getPackageInfo(getPackageName(), 0);
-            return "v" + info.versionName;
-        } catch (Throwable t) {
-            return "v?";
-        }
-    }
-
-    private String stamp() {
-        return new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US)
-                .format(new java.util.Date());
-    }
-
-    private String timeStamp() {
-        return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
-                .format(new java.util.Date());
     }
 
     private void toast(String text) {
