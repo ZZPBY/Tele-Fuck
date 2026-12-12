@@ -234,7 +234,7 @@ if ($syncedManifest -ne $manifestText) {
 }
 
 Write-Host "    Version    : $versionName ($versionCode)"
-Write-Host "    Supported  : Telegram 13.2.1 - 13.4.4 (unminified)"
+Write-Host "    Supported  : Telegram 13.2.1 - 13.4.6 (unminified)"
 
 # ---------------------------------------------------------------------------
 # Clean

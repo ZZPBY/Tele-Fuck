@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.tele.fuck"
-    android:versionCode="7407929"
-    android:versionName="13.4.4-2">
+    android:versionCode="7421901"
+    android:versionName="13.4.6-1">
 
     <uses-sdk
         android:minSdkVersion="26"
@@ -35,10 +35,19 @@
             android:label="更新日志"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
 
-        <!-- 宿主进程（Telegram）里的 LogBridge 通过它把日志送进本 App -->
+        <!-- 日志通道一：Android 10 及更早版本 / 宿主声明了包可见性的场景 -->
         <provider
             android:name=".LogProvider"
             android:authorities="com.tele.fuck.logs"
             android:exported="true" />
+
+        <!-- 日志通道二：Android 11+ 包可见性会挡住 provider，宿主改用显式广播 -->
+        <receiver
+            android:name=".LogReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.tele.fuck.action.LOG" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

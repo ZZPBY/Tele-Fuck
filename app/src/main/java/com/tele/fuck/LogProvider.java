@@ -48,12 +48,29 @@ public final class LogProvider extends ContentProvider {
 
     @Override
     public Uri insert(Uri uri, ContentValues values) {
-        Context context = getContext();
-        if (context == null || values == null) {
+        if (values == null) {
             return null;
         }
         String key = values.getAsString(COLUMN_KEY);
         String lines = values.getAsString(COLUMN_LINES);
+        if (!write(getContext(), key, lines)) {
+            return null;
+        }
+        return Uri.withAppendedPath(uri, sanitize(key));
+    }
+
+    /**
+     * 追加一批日志到 {@code files/logs/<key>.log}。
+     *
+     * <p>ContentProvider 与 {@link LogReceiver} 共用这段落盘逻辑：前者是 Android 10 及更早
+     * 版本的通道，后者是 Android 11+ 包可见性挡住 provider 后的显式广播通道。</p>
+     *
+     * @return 写入成功返回 true；Context / 目录不可用时返回 false（调用方决定是否重试）
+     */
+    static boolean write(Context context, String key, String lines) {
+        if (context == null) {
+            return false;
+        }
         if (key == null || key.isEmpty()) {
             key = "unknown";
         }
@@ -63,10 +80,9 @@ public final class LogProvider extends ContentProvider {
         try {
             File dir = logsDir(context);
             if (dir == null) {
-                return null;
+                return false;
             }
-            String name = sanitize(key) + ".log";
-            File file = new File(dir, name);
+            File file = new File(dir, sanitize(key) + ".log");
             rotateIfNeeded(file);
             FileOutputStream out = new FileOutputStream(file, true);
             try {
@@ -78,10 +94,10 @@ public final class LogProvider extends ContentProvider {
             } finally {
                 out.close();
             }
-            return Uri.withAppendedPath(uri, sanitize(key));
+            return true;
         } catch (Throwable t) {
-            Log.w(TAG, "log provider insert failed: " + t);
-            return null;
+            Log.w(TAG, "log append failed: " + t);
+            return false;
         }
     }
 

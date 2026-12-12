@@ -17,13 +17,13 @@ public final class Version {
     public static final int MIN_SUPPORTED = 130201;
 
     /** 逐项核对锚点所用、也是构建目标的上限版本。 */
-    public static final int MAX_TESTED = 130404;
+    public static final int MAX_TESTED = 130406;
 
     /** 模块所面向的 Telegram 版本名，与 version.properties 保持一致。 */
-    public static final String TELEGRAM_VERSION = "13.4.4";
+    public static final String TELEGRAM_VERSION = "13.4.6";
 
     /** 模块自身版本（发布时与 version.properties 的 telegramVersion + revision 同步）。 */
-    public static final String MODULE_VERSION = "13.4.4-2";
+    public static final String MODULE_VERSION = "13.4.6-1";
 
     private static volatile int host;
     private static volatile String hostString;

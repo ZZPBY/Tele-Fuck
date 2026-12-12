@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(dp(5), dp(5));
         dotParams.rightMargin = dp(6);
         live.addView(dot, dotParams);
-        live.addView(text(hasLogs() ? "模块已生效" : "模块已安装",
+        live.addView(text(hasLogs() ? "模块已生效" : "已安装 · 等待日志",
                 9.5f, UiTokens.medium(), t.heroInk));
         top.addView(live, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -481,7 +481,8 @@ public class MainActivity extends Activity {
     private void exportLogs() {
         String text = buildLogText();
         if (text == null) {
-            toast("还没有日志：先在 LSPosed 启用模块、勾选 Telegram 并打开一次 Telegram");
+            toast("还没有日志：确认 LSPosed 已启用模块并重启过 Telegram；"
+                    + "模块运行后会把日志自动同步到本应用（无需打开 Telegram 设置页）");
             return;
         }
         pendingExport = text;

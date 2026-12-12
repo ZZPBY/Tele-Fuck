@@ -1,10 +1,12 @@
 # 版本适配范围（逐版本锚点核对）
 
-- **结论**：模块支持 **Telegram 13.2.1 – 13.4.4**（无混淆构建）。
-- **日期**：2026-12-06
-- **判据**：43 项功能（含 2 项隐藏的二维码能力）共用到 **120 个 Hook 锚点、涉及 46 个宿主类**（类 + 方法/字段）。在 14 个上游版本上逐个核对锚点是否存在。
+- **结论**：模块支持 **Telegram 13.2.1 – 13.4.6**（无混淆构建）。
+- **日期**：2026-12-12
+- **判据**：43 项功能（含 2 项隐藏的二维码能力）共用到 **121 个 Hook 锚点、涉及 45 个宿主类**（类 + 方法/字段）。
+  13.2.1 – 13.4.4 逐版本核对过锚点存在性；13.4.6 用官方源码 HEAD（`4a0740d`，update to 13.4.6 (7421)）
+  逐锚点核对，**0 缺失**。
 
-## 1. 为什么要抬到 13.2.1
+## 1. 为什么下限是 13.2.1
 
 按「功能优先」定下限，而不是为了兼容老版本去砍功能或写脆弱的降级：
 
@@ -23,11 +25,14 @@
 核对方式（可复现，见 [`check-anchors.ps1`](../../.Tool/tools/check-anchors.ps1)）：
 
 1. 从模块源码里抽取所有 `hooks.method/anyMethod/hookAllMethods/hookAllConstructors/cls/field`
-   调用（含文件内 `static final String` 常量解析），得到 120 个唯一锚点、涉及 46 个类；
-2. 对每个 tag 跑一次 `git grep` 扫全树，取回每个锚点成员出现的行；
+   调用（含文件内 `static final String` 常量解析），得到 121 个唯一锚点、涉及 45 个类；
+2. 对每个版本跑一次 `git grep` 扫全树，取回每个锚点成员出现的行；
 3. 按「锚点所在类 → 源文件 → 该成员的匹配行」判定存在性。
 
-仓库：`telegram/Telegram`（本地，自带 v12.10.6 … v13.4.4 共 14 个 tag，离线可复现）。
+仓库：`telegram/Telegram-Android`（官方浅克隆，当前 HEAD `4a0740d` = 13.4.6 / 7421）。
+2026-12-12 上游同步后，原来带 14 个 tag 的 `telegram/Telegram` 浅克隆已删除；
+13.2.1 – 13.4.4 的历史核对结果保留在下表和 [`anchor-matrix.tsv`](../../.Tool/out/anchor-matrix.tsv)，
+13.4.6 的结果见 [`anchor-matrix-13.4.6.tsv`](../../.Tool/out/anchor-matrix-13.4.6.tsv)。
 
 | Telegram 版本 | 缺失锚点 |
 |---|---|
@@ -40,41 +45,39 @@
 | v13.3.0 (7341) / v13.3.1 (7346) | 0 |
 | v13.4.2 (7394) / v13.4.3 (7403) | 0 |
 | **v13.4.4 (7407)** | **0** |
-
-原始数据：[`anchor-matrix.tsv`](../../.Tool/out/anchor-matrix.tsv)
+| **v13.4.6 (7421)** | **0** |
 
 ## 3. 核对的精度与边界
 
 | 项 | 结论 |
 |---|---|
-| 锚点**存在性** | 13.2.1 – 13.4.4 全部逐版本核对（上表） |
-| 锚点**签名（重载参数）** | 只在 **13.4.4** 逐条核对；13.2.1 – 13.4.3 只核对「类里存在同名成员」 |
-| 运行时行为 | 未实机验证（本次没有设备）。每条锚点独立 `try/catch`，缺失只影响该功能 |
+| 锚点**存在性** | 13.2.1 – 13.4.6 全部逐版本核对（上表） |
+| 锚点**签名（重载参数）** | 在 **13.4.4 / 13.4.6** 逐条核对；13.2.1 – 13.4.3 只核对「类里存在同名成员」 |
+| 运行时行为 | 13.4.6 + Android 14 模拟器实机验证：模块加载、43/43 功能安装、设置页与日志通道可用；更早版本未逐项实机验证。每条锚点独立 `try/catch`，缺失只影响该功能 |
 | 混淆构建 | 全部锚点失效，模块设计上只支持无混淆构建 |
-| 13.4.4 以上 | 未验证，运行时会尝试安装并记 `above tested maximum` |
+| 13.4.6 以上 | 未验证，运行时会尝试安装并记 warning |
 
-**为什么不把签名也逐版本对**：95 个锚点 × 14 个版本 = 1330 组签名比对，其中绝大多数是
+**为什么不把签名也逐版本对**：121 个锚点 × 十几个版本 ≈ 1500 组签名比对，其中绝大多数是
 `hooks.anyMethod(类, 名字, 参数个数)` 这种按个数匹配的写法，本身对重载不敏感；
-真正按精确签名写的锚点集中在 13.4.4 已经逐条对过。如果以后要放宽到 13.2.x 全量支持，
-再按需补签名级核对。
+真正按精确签名写的锚点集中在 13.4.4 / 13.4.6，已经逐条对过。如果以后要放宽到 13.2.x
+全量支持，再按需补签名级核对。
 
 ## 4. 代码里怎么体现
 
-- `core/Version.java`：`MIN_SUPPORTED = 130201`、`MAX_TESTED = 130404`；
+- `core/Version.java`：`MIN_SUPPORTED = 130201`、`MAX_TESTED = 130406`；
 - `core/Feature.java`：每个功能可声明 `minVersion`，宿主不满足时跳过并记日志；
 - 目前只有「在对话中显示时间精确到秒」声明了 `minVersion = 130201`（原因见 §1）；
-- 版本日志：`Telegram 13.4.4 (module supports 13.2.1+)`，超出范围会打 warning 但仍尝试安装。
+- 版本日志：`Telegram 13.4.6 (module supports 13.2.1+)`，超出范围会打 warning 但仍尝试安装。
 
 ## 5. 复现方式
 
 ```powershell
-# 默认版本阶梯（6 个 tag）
+# 默认仓库 telegram\Telegram-Android 的 HEAD（当前 = 13.4.6 / 7421）
 powershell -ExecutionPolicy Bypass -File .\.Tool\tools\check-anchors.ps1
 
-# 全部 14 个 tag
-$tags = (& .\.Tool\git\mingit\cmd\git.exe -C telegram\Telegram tag) -join ','
-powershell -ExecutionPolicy Bypass -File .\.Tool\tools\check-anchors.ps1 -Tags $tags
+# 指定提交 / tag（浅克隆里没有 tag 时用提交号）
+powershell -ExecutionPolicy Bypass -File .\.Tool\tools\check-anchors.ps1 -Tags 4a0740d
 ```
 
-输出在 `.Tool/out/anchor-matrix.tsv`，每行一个 tag，`detail` 列写明缺失的
+输出在 `.Tool/out/anchor-matrix.tsv`（可用 `-OutFile` 改名），每行一个版本，`detail` 列写明缺失的
 `类#成员(原因)@来源文件`。
