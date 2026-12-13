@@ -133,7 +133,7 @@
 
 | 功能 | id | 默认 | 锚点 | 条数 |
 |---|---|---|---|---|
-| 登录界面 QR 登录 | `qrLoginInLoginScreen` | 开（隐藏） | `LoginActivity#createView(Context)` / `#setPage(int,boolean,Bundle,boolean)` / `#onResume` / `#onPause` / `#onFragmentDestroy`、`ApplicationLoader#processUpdate(int,TLRPC$Update)`（收到 `TL_updateLoginToken` 时重新 export）；另有 1 条**运行时**锚点：宿主的 `ActionBarMenuOnItemClick#onItemClick(int)` | 6 + 1 |
+| 登录界面 QR 登录 | `qrLoginInLoginScreen` | 开（隐藏） | `LoginActivity#createView(Context)` / `#setPage(int,boolean,Bundle,boolean)` / `#onResume` / `#onPause` / `#onFragmentDestroy`、`ApplicationLoader#processUpdate(int,TLRPC$Update)`（收到 `TL_updateLoginToken` 时重新 export）、`Application#onCreate()`（启动时把自定义 api_id / api_hash 写进 `BuildVars`）；另有 1 条**运行时**锚点：宿主的 `ActionBarMenuOnItemClick#onItemClick(int)` | 7 + 1 |
 | 扫码支持本地文件 | `qrScanFromLocalFile` | 开（隐藏） | `CameraScanActivity#createView(Context)`（before：`needGalleryButton=true`）、`CameraScanActivity#tryReadQr(byte[],Size,int,int,int,Bitmap)`（after：补回宿主在开启相册按钮后跳过的 `tg://login?token=` 校验） | 2 |
 
 **入口与弹窗（2026-12-06 对齐参考实现）**：登录页右上角 ⋮ 菜单里放「代理设置」「QR 登录」两项。
@@ -149,9 +149,9 @@
 **QR 登录的完整链路**（面板之外，纯运行时）：
 
 1. 登录页底部自绘一个「QR 登录」入口（只在手机号登录页显示，压在宿主数字键盘上方）；
-2. 点开 → `auth.exportLoginToken`（`api_id`/`api_hash` 取 `BuildVars`，`except_ids` 空表）
-   → 拿到 `token` + `expires` → `tg://login?token=<base64url>` → `TelegramQRCodeWriter.encode(512)`
-   生成二维码 → 自建 Dialog 显示；
+2. 点开 → `auth.exportLoginToken`（`api_id`/`api_hash` 取 `BuildVars`；配置了自定义凭据时，
+   这两个静态字段在启动时已被替换成用户自己的值，见下）→ 拿到 `token` + `expires` →
+   `tg://login?token=<base64url>` → `TelegramQRCodeWriter.encode(512)` 生成二维码 → 自建 Dialog 显示；
 3. 每 3 秒 `auth.importLoginToken` 轮询；token 到期自动重新 export；
 4. 成功（响应带 `authorization`）→ 反射调宿主 `LoginActivity#onAuthSuccess(...)`，
    由宿主自己走「存 user → 建会话 → 主界面」，模块不碰登录收尾逻辑；
@@ -159,6 +159,15 @@
 6. 开了两步验证（`SESSION_PASSWORD_NEEDED`）→ 只提示「请在已登录设备确认或改用手机号登录」，
    **不实现 2FA**；
 7. `onPause` / `onFragmentDestroy` / 对话框关闭都会停轮询；所有异常只影响自己的 UI。
+
+**API_ID_PUBLISHED_FLOOD（2026-12）**：`auth.exportLoginToken` 的 `api_id`/`api_hash` 不能用客户端
+内置的公开凭据，服务端会直接回 `API_ID_PUBLISHED_FLOOD: This API id was published somewhere,
+you can't use it now.`。模块的应对是「自定义 API 凭据」：QR 弹窗失败时出现「填入自己的 API ID / Hash」，
+把 `my.telegram.org` 注册的 App api_id / api_hash 存到 `Prefs` 的 `qrApiId` / `qrApiHash`；
+`Application#onCreate` 阶段（早于 `ConnectionsManager` 实例化）把它们写进
+`BuildVars.APP_ID` / `APP_HASH`，这样连接 api_id、手机号 `auth.sendCode`、扫码 export 共用同一套凭据
+（等价于「用自己的凭据重新打包」）。没配置时保持原行为，失败提示改成可操作的中文；`api_hash`
+属于凭据，任何日志都不写。
 
 **本地文件扫码**：宿主 `CameraScanActivity` 本来就有「选相册图片 → zxing 解码」的完整实现
 （`galleryButton` → `PhotoAlbumPickerActivity` → `tryReadQr`），只是 `needGalleryButton` 由调用方

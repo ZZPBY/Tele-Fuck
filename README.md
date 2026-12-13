@@ -27,6 +27,12 @@
 
 细节上做过几处专门处理，保证和官方行为一致：扫码确认后二维码会自动刷新、相册扫码也能正常提交、两步验证走的是 App 自己的密码页而不是另做一套。
 
+> **提示「API_ID_PUBLISHED_FLOOD」怎么办**：Telegram 会拒绝客户端内置的公开 API ID，这是服务端策略，
+> 客户端侧绕不过去。到 [my.telegram.org](https://my.telegram.org) → **API development tools** 用你的
+> 账号注册一个应用，然后在 QR 登录弹窗里点「填入自己的 API ID / Hash」，填上 App api_id 与 App api_hash，
+> **强制停止并重新打开 Telegram**，再点「QR 登录」即可。保存的凭据只存在本机，`api_hash` 不会写进日志；
+> 填入后手机号登录也会一起用它。
+
 > 登录进不去的时候也能导出日志：登录页右上角 `⋮` → 「导出日志」，不需要先进设置。
 
 ---

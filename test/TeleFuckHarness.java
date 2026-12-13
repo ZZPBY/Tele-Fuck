@@ -137,6 +137,41 @@ public final class TeleFuckHarness {
                 "expected TRUE");
         com.tele.fuck.core.Prefs.setBoolean("hideNewsTab", true);
 
+        // ---------------------------------------- 二维码：自定义 API 凭据校验
+        check("creds: valid api id", com.tele.fuck.features.impl.qr.QrCredentials.isValidApiId(1234567),
+                "1234567");
+        check("creds: rejects non-positive api id",
+                !com.tele.fuck.features.impl.qr.QrCredentials.isValidApiId(0)
+                        && !com.tele.fuck.features.impl.qr.QrCredentials.isValidApiId(-5),
+                "0/-5");
+        check("creds: valid api hash",
+                com.tele.fuck.features.impl.qr.QrCredentials.isValidApiHash("014b35b6184100b085b0d0572f9b5103"),
+                "32 hex");
+        check("creds: rejects bad api hash",
+                !com.tele.fuck.features.impl.qr.QrCredentials.isValidApiHash(null)
+                        && !com.tele.fuck.features.impl.qr.QrCredentials.isValidApiHash("")
+                        && !com.tele.fuck.features.impl.qr.QrCredentials.isValidApiHash("014b35b6")
+                        && !com.tele.fuck.features.impl.qr.QrCredentials.isValidApiHash(
+                        "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"),
+                "null/empty/short/非 hex");
+        check("creds: parse trims whitespace",
+                com.tele.fuck.features.impl.qr.QrCredentials.parseInt("  12345 \n") == 12345,
+                "parse");
+        check("creds: normalize removes whitespace",
+                "014b35b6184100b085b0d0572f9b5103".equals(
+                        com.tele.fuck.features.impl.qr.QrCredentials.normalizeHash(
+                                " 014b35b6 184100b085b0d0572f9b5103\n")),
+                "normalize");
+        check("creds: rejects invalid save",
+                !com.tele.fuck.features.impl.qr.QrCredentials.save("0", "014b35b6184100b085b0d0572f9b5103")
+                        && !com.tele.fuck.features.impl.qr.QrCredentials.save("12345", "not-a-hash"),
+                "save");
+        check("creds: recognises API_ID_PUBLISHED_FLOOD",
+                com.tele.fuck.features.impl.qr.QrCredentials.isPublishedError("API_ID_PUBLISHED_FLOOD")
+                        && !com.tele.fuck.features.impl.qr.QrCredentials.isPublishedError("API_ID_INVALID")
+                        && !com.tele.fuck.features.impl.qr.QrCredentials.isPublishedError(null),
+                "classify");
+
         // ------------------------------------------ isPremium hook is absolute
         check("isPremium hook -> true on empty account",
                 Boolean.TRUE.equals(call(isPremium, UserConfig.getInstance(2))),

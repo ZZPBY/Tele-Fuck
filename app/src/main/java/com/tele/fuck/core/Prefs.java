@@ -164,6 +164,34 @@ public final class Prefs {
         }
     }
 
+    public static String getString(String id, String def) {
+        try {
+            SharedPreferences local = get();
+            if (local != null) {
+                return local.getString(id, def);
+            }
+        } catch (Throwable ignored) {
+            // 读失败按默认值
+        }
+        return def;
+    }
+
+    /** 写字符串；{@code null} 等价于删除这个键。 */
+    public static void setString(String id, String value) {
+        try {
+            SharedPreferences local = get();
+            if (local != null) {
+                if (value == null) {
+                    local.edit().remove(id).apply();
+                } else {
+                    local.edit().putString(id, value).apply();
+                }
+            }
+        } catch (Throwable ignored) {
+            // 写失败忽略
+        }
+    }
+
     /** 丢掉缓存，下次读回落到 SharedPreferences（设置界面全量刷新时用）。 */
     public static void invalidate() {
         CACHE.clear();

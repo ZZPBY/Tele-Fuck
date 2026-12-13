@@ -14,6 +14,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.util.Base64;
 import android.util.Log;
 import android.util.TypedValue;
@@ -21,6 +22,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -68,7 +70,16 @@ import java.util.Set;
  *   <li>{@code LoginActivity#onFragmentDestroy()}（:534）—— 停轮询/停倒计时/关对话框/清 host。</li>
  *   <li>{@code ApplicationLoader#processUpdate(int, TLRPC.Update)}（:688）before —— 收到
  *       {@code TL_updateLoginToken} 就重新 export（官方协议的确认信号）。</li>
+ *   <li>{@code Application#onCreate()} before —— 把用户配置的自定义 api_id / api_hash 写进
+ *       {@code BuildVars}（见 {@link QrCredentials}），必须早于 {@code ConnectionsManager} 实例化。</li>
  * </ul>
+ *
+ * <p><b>api_id 与 API_ID_PUBLISHED_FLOOD（2026-12）</b>：{@code auth.exportLoginToken} 必须带
+ * {@code api_id}/{@code api_hash}。客户端编译时内置的是公开凭据，Telegram 会直接回
+ * {@code API_ID_PUBLISHED_FLOOD}（"This API id was published somewhere, you can't use it now."），
+ * 客户端侧没有绕过手段：只能用 {@code my.telegram.org} 给自己的账号注册的凭据。模块允许用户
+ * 在弹窗里就地填写（存 {@link Prefs}），启动时替换 {@code BuildVars.APP_ID / APP_HASH}；
+ * 没配置时保持原来的行为，并在失败时给出可操作的提示而不是原始错误串。</p>
  *
  * <p>二维码流程：export → 显示（768×768、EC=M、MARGIN=0、中心=应用图标）→ 每秒刷新「到期时间 m:ss」
  * → 每 3 秒 import 轮询（过期自动重新 export；每第 3 次轮询（≈9 秒）额外插一次 export，
@@ -124,6 +135,9 @@ public final class QrLogin extends Feature {
     private ImageView qrView;
     private TextView statusView;
     private TextView countdownView;
+    /** 内置 api_id 被 Telegram 封禁时才出现的「填入自己的 API 凭据」按钮。 */
+    private TextView credentialsButton;
+    private Dialog credentialsDialog;
     private Runnable countdownTask;
     /** 宿主 fragment（LoginActivity）；onAuthSuccess 就调在它上面。 */
     private Object loginHost;
@@ -300,6 +314,30 @@ public final class QrLogin extends Feature {
             count++;
         } catch (Throwable ignored) {
             // 拿不到就只能靠 processUpdate + 定时 export
+        }
+
+        // 8) 自定义 API 凭据：宿主内置的 api_id 是公开凭据，auth.exportLoginToken 会被服务端
+        //    以 API_ID_PUBLISHED_FLOOD 拒绝。用户填了自己的凭据后，必须在 Application 起来时
+        //    （早于 ConnectionsManager 实例化）把 BuildVars 的静态字段换掉，连接 / 手机号登录 /
+        //    扫码 export 才会共用同一套凭据。没配置时这里什么都不做。
+        try {
+            Method onCreate = hooks.method("android.app.Application", "onCreate");
+            hooks.hook(onCreate, "tf." + ID + "/apiCredentials", chain -> {
+                try {
+                    Object app = chain.getThisObject();
+                    if (app instanceof Context) {
+                        // 早于链上其它钩子也能读到配置；重复 attach 是幂等的
+                        Prefs.attach((Context) app);
+                    }
+                    QrCredentials.applyToHost(hooks);
+                } catch (Throwable t) {
+                    Logs.w(QrSupport.TAG, "creds: apply on Application#onCreate failed: " + t);
+                }
+                return chain.proceed();
+            });
+            count++;
+        } catch (Throwable ignored) {
+            // 没有这个锚点：自定义凭据只在扫码请求里生效（可能与连接 api_id 不一致）
         }
 
         return count;
@@ -835,10 +873,12 @@ public final class QrLogin extends Feature {
                 public void onDismiss(DialogInterface dialogInterface) {
                     stopPolling();
                     stopCountdown();
+                    dismissCredentialsDialog();
                     dialog = null;
                     qrView = null;
                     statusView = null;
                     countdownView = null;
+                    credentialsButton = null;
                     token = null;
                     pending = false;
                     migrating = false;
@@ -894,6 +934,8 @@ public final class QrLogin extends Feature {
 
         qrView = new ImageView(context);
         qrView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        // 拿到 token 才有东西可显示；加载 / 失败时不要让对话框里留一块空白
+        qrView.setVisibility(View.GONE);
         int qrSize = QrSupport.dp(context, 260);
         LinearLayout.LayoutParams qrParams = new LinearLayout.LayoutParams(qrSize, qrSize);
         qrParams.gravity = Gravity.CENTER_HORIZONTAL;
@@ -904,6 +946,8 @@ public final class QrLogin extends Feature {
         countdownView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         countdownView.setTextColor(grayColor);
         countdownView.setGravity(Gravity.CENTER);
+        // 还没拿到 token 时不要显示「到期时间 0:00」；拿到二维码后由 updateCountdown 打开
+        countdownView.setVisibility(View.GONE);
         card.addView(countdownView, blockParams(QrSupport.dp(context, 14), 0));
 
         statusView = new TextView(context);
@@ -912,6 +956,17 @@ public final class QrLogin extends Feature {
         statusView.setGravity(Gravity.CENTER);
         statusView.setVisibility(View.GONE);
         card.addView(statusView, blockParams(QrSupport.dp(context, 8), 0));
+
+        // 只有内置 api_id 被服务端拒绝（API_ID_PUBLISHED_FLOOD）时才显示，见 handleExportResponse
+        credentialsButton = new TextView(context);
+        credentialsButton.setText("填入自己的 API ID / Hash");
+        credentialsButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        credentialsButton.setTextColor(0xFF3390EC);
+        credentialsButton.setGravity(Gravity.CENTER);
+        credentialsButton.setPadding(0, QrSupport.dp(context, 10), 0, QrSupport.dp(context, 4));
+        credentialsButton.setVisibility(View.GONE);
+        credentialsButton.setOnClickListener(v -> showCredentialsDialog(hooks));
+        card.addView(credentialsButton, blockParams(0, 0));
 
         created.setContentView(card);
         Window window = created.getWindow();
@@ -971,7 +1026,9 @@ public final class QrLogin extends Feature {
         qrView = null;
         statusView = null;
         countdownView = null;
+        credentialsButton = null;
         stopCountdown();
+        dismissCredentialsDialog();
         if (current != null) {
             try {
                 current.dismiss();
@@ -982,12 +1039,187 @@ public final class QrLogin extends Feature {
     }
 
     // ------------------------------------------------------------------
+    // 自定义 API 凭据弹窗
+    // ------------------------------------------------------------------
+
+    /**
+     * 内置 api_id 被 Telegram 封禁时的补救入口：让用户填自己在 my.telegram.org 注册的
+     * {@code api_id} / {@code api_hash}。保存后由 {@link #install} 里的
+     * {@code Application#onCreate} 钩子在下次启动时写进 {@code BuildVars}。
+     */
+    private void showCredentialsDialog(final Hooks hooks) {
+        if (credentialsDialog != null && credentialsDialog.isShowing()) {
+            return;
+        }
+        final Context context = dialogContext();
+        if (context == null) {
+            return;
+        }
+        final Dialog created = new Dialog(context);
+        created.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        final int backgroundColor = QrSupport.themeColor(hooks, "key_dialogBackground", 0xFFFFFFFF);
+        final int textColor = QrSupport.themeColor(hooks, "key_dialogTextBlack", 0xFF000000);
+        final int grayColor = QrSupport.themeColor(hooks, "key_windowBackgroundWhiteGrayText2", 0xFF8A8A8A);
+
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int padding = QrSupport.dp(context, 20);
+        card.setPadding(padding, padding, padding, QrSupport.dp(context, 8));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(backgroundColor);
+        background.setCornerRadius(QrSupport.dp(context, 16));
+        card.setBackgroundDrawable(background);
+
+        TextView title = new TextView(context);
+        title.setText("API 凭据");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(textColor);
+        card.addView(title, blockParams(0, QrSupport.dp(context, 6)));
+
+        TextView description = new TextView(context);
+        description.setText("Telegram 会拒绝客户端内置的公开 API ID（API_ID_PUBLISHED_FLOOD）。"
+                + "请用你的账号在 my.telegram.org → API development tools 注册一个应用，"
+                + "把 App api_id 与 App api_hash 填到下面。保存后需要重启 Telegram 才会生效。");
+        description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        description.setTextColor(grayColor);
+        description.setLineSpacing(QrSupport.dp(context, 2), 1.0f);
+        card.addView(description, blockParams(0, QrSupport.dp(context, 10)));
+
+        final EditText idInput = new EditText(context);
+        idInput.setSingleLine(true);
+        idInput.setHint("App api_id（纯数字）");
+        idInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        idInput.setTextColor(textColor);
+        idInput.setHintTextColor(grayColor);
+        styleInput(context, idInput);
+        int savedId = QrCredentials.apiId();
+        if (savedId > 0) {
+            idInput.setText(String.valueOf(savedId));
+        }
+        card.addView(idInput, blockParams(0, QrSupport.dp(context, 8)));
+
+        final EditText hashInput = new EditText(context);
+        hashInput.setSingleLine(true);
+        hashInput.setHint("App api_hash（32 位十六进制）");
+        hashInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        hashInput.setTextColor(textColor);
+        hashInput.setHintTextColor(grayColor);
+        styleInput(context, hashInput);
+        String savedHash = QrCredentials.apiHash();
+        if (savedHash != null) {
+            hashInput.setText(savedHash);
+        }
+        card.addView(hashInput, blockParams(0, QrSupport.dp(context, 10)));
+
+        final TextView errorView = new TextView(context);
+        errorView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        errorView.setTextColor(0xFFE53935);
+        errorView.setVisibility(View.GONE);
+        card.addView(errorView, blockParams(0, QrSupport.dp(context, 6)));
+
+        LinearLayout actions = new LinearLayout(context);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END);
+        actions.setPadding(0, QrSupport.dp(context, 6), 0, 0);
+        TextView clear = actionButton(context, "清除", grayColor);
+        TextView cancel = actionButton(context, "取消", grayColor);
+        TextView save = actionButton(context, "保存", 0xFF3390EC);
+        actions.addView(clear, actionParams(context));
+        actions.addView(cancel, actionParams(context));
+        actions.addView(save, actionParams(context));
+        card.addView(actions, blockParams(0, 0));
+
+        clear.setOnClickListener(v -> {
+            QrCredentials.clear();
+            idInput.setText("");
+            hashInput.setText("");
+            errorView.setVisibility(View.GONE);
+            Logs.i(QrSupport.TAG, "creds: cleared");
+            dismissCredentialsDialog();
+            setStatus("已清除自定义 API 凭据，重启 Telegram 后改用内置凭据");
+        });
+        cancel.setOnClickListener(v -> dismissCredentialsDialog());
+        save.setOnClickListener(v -> {
+            if (!QrCredentials.save(idInput.getText().toString(), hashInput.getText().toString())) {
+                errorView.setText("请填写有效的 App api_id（纯数字）与 32 位十六进制的 App api_hash");
+                errorView.setVisibility(View.VISIBLE);
+                return;
+            }
+            // 只记 api_id；api_hash 属于凭据，任何日志都不写
+            Logs.i(QrSupport.TAG, "creds: saved api_id=" + QrCredentials.apiId());
+            dismissCredentialsDialog();
+            setStatus("API 凭据已保存，重启 Telegram 后再点「QR 登录」即可");
+            if (credentialsButton != null) {
+                credentialsButton.setVisibility(View.GONE);
+            }
+        });
+
+        created.setContentView(card);
+        Window window = created.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(0));
+            window.setLayout(QrSupport.dp(context, 320), ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        created.setCanceledOnTouchOutside(true);
+        created.show();
+        credentialsDialog = created;
+    }
+
+    private void dismissCredentialsDialog() {
+        Dialog current = credentialsDialog;
+        credentialsDialog = null;
+        if (current != null) {
+            try {
+                current.dismiss();
+            } catch (Throwable ignored) {
+                // 已经没了
+            }
+        }
+    }
+
+    private static void styleInput(Context context, EditText input) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(0x16000000);
+        shape.setCornerRadius(QrSupport.dp(context, 10));
+        input.setBackgroundDrawable(shape);
+        int horizontal = QrSupport.dp(context, 12);
+        int vertical = QrSupport.dp(context, 10);
+        input.setPadding(horizontal, vertical, horizontal, vertical);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+    }
+
+    private static TextView actionButton(Context context, String text, int color) {
+        TextView button = new TextView(context);
+        button.setText(text);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        button.setTextColor(color);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(QrSupport.dp(context, 12), QrSupport.dp(context, 10),
+                QrSupport.dp(context, 12), QrSupport.dp(context, 10));
+        button.setClickable(true);
+        button.setFocusable(true);
+        return button;
+    }
+
+    private static LinearLayout.LayoutParams actionParams(Context context) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.leftMargin = QrSupport.dp(context, 4);
+        params.rightMargin = QrSupport.dp(context, 4);
+        return params;
+    }
+
+    // ------------------------------------------------------------------
     // 「到期时间 m:ss」每秒刷新
     // ------------------------------------------------------------------
 
     private void startCountdown() {
         stopCountdown();
-        if (countdownView == null) {
+        // 没拿到 token 就不倒计时（否则会显示「到期时间 0:00」）
+        if (countdownView == null || token == null) {
             return;
         }
         countdownTask = new Runnable() {
@@ -1015,6 +1247,15 @@ public final class QrLogin extends Feature {
         if (countdownTask != null) {
             handler().removeCallbacks(countdownTask);
             countdownTask = null;
+        }
+    }
+
+    /** 失败时把「到期时间」整行藏掉，别留一个 0:00 让人以为二维码还在。 */
+    private void hideCountdown() {
+        stopCountdown();
+        if (countdownView != null) {
+            countdownView.setText("");
+            countdownView.setVisibility(View.GONE);
         }
     }
 
@@ -1062,7 +1303,9 @@ public final class QrLogin extends Feature {
                 });
             }
         });
-        Logs.d(QrSupport.TAG, "export: sent=" + sent + " periodic=" + periodic);
+        Logs.d(QrSupport.TAG, "export: sent=" + sent + " periodic=" + periodic
+                + " api_id=" + QrSupport.appId(hooks)
+                + (QrCredentials.configured() ? " creds=custom" : ""));
         if (!sent) {
             pending = false;
             setStatus("获取二维码失败，请改用手机号登录");
@@ -1113,16 +1356,34 @@ public final class QrLogin extends Feature {
                 + QrSupport.errorText(hooks, error));
         if (error != null) {
             String text = QrSupport.errorText(hooks, error);
+            Logs.w(QrSupport.TAG, "export: failed api_id=" + QrSupport.appId(hooks)
+                    + " error=" + text);
             if (text != null && text.contains("SESSION_PASSWORD_NEEDED")) {
                 twoFactor(hooks);
                 return;
             }
-            setStatus("获取二维码失败" + (text == null ? "，请改用手机号登录" : "：" + text));
+            if (QrCredentials.isPublishedError(text)) {
+                onPublishedApiId(hooks, text);
+                return;
+            }
+            if (text != null && text.contains("API_ID_INVALID")) {
+                // 填了自定义凭据但 api_id / api_hash 不配对（或填错）
+                stopPolling();
+                hideCountdown();
+                setStatus("API 凭据无效（API_ID_INVALID）。请重新核对 api_id / api_hash。");
+                if (QrCredentials.configured() && credentialsButton != null) {
+                    credentialsButton.setVisibility(View.VISIBLE);
+                }
+                return;
+            }
             stopPolling();
-            stopCountdown();
+            hideCountdown();
+            setStatus("获取二维码失败" + (text == null ? "，请改用手机号登录" : "：" + text));
             return;
         }
         if (response == null) {
+            stopPolling();
+            hideCountdown();
             setStatus("获取二维码失败，请改用手机号登录");
             return;
         }
@@ -1150,6 +1411,39 @@ public final class QrLogin extends Feature {
             return;
         }
         showQr(hooks, (byte[]) tokenValue, expires);
+    }
+
+    /**
+     * 内置 api_id 被服务端标成「已公开」（{@code API_ID_PUBLISHED_FLOOD}）。
+     *
+     * <p>这是 Telegram 对开源客户端样例 / 公开 api_id 的服务端策略，客户端侧绕不过去：
+     * 官方文档给的办法只有「换成自己在 my.telegram.org 注册的 api_id / api_hash」。
+     * 这里把三种状态分开提示，避免用户「填了没生效」或「填了还是被拒」时一头雾水：</p>
+     * <ol>
+     *   <li>没配置过 → 引导填写；</li>
+     *   <li>配置了但本次进程没写进 BuildVars（刚保存、还没重启）→ 提示重启；</li>
+     *   <li>配置了且已生效仍被拒 → 让用户重新核对凭据。</li>
+     * </ol>
+     */
+    private void onPublishedApiId(Hooks hooks, String text) {
+        stopPolling();
+        hideCountdown();
+        boolean configured = QrCredentials.configured();
+        boolean applied = QrCredentials.appliedToHost();
+        if (configured && !applied) {
+            setStatus("自定义 API 凭据已保存，但还没生效。请强制停止并重新打开 Telegram 后再试。");
+        } else if (configured) {
+            setStatus("自己的 api_id 也被告知已公开（" + text
+                    + "）。请重新核对 my.telegram.org 里的 api_id / api_hash。");
+        } else {
+            setStatus("Telegram 已封禁客户端内置的 API ID（" + text
+                    + "）。请填写自己的 API ID / Hash 后重启 Telegram。");
+        }
+        if (credentialsButton != null) {
+            credentialsButton.setVisibility(View.VISIBLE);
+        }
+        Logs.w(QrSupport.TAG, "export: published api_id rejected (" + text
+                + "), configured=" + configured + " applied=" + applied);
     }
 
     private void handleImportResponse(Hooks hooks, Object response, Object error) {
@@ -1233,6 +1527,7 @@ public final class QrLogin extends Feature {
             Logs.i(QrSupport.TAG, "qr self-check: ok len=" + link.length());
         }
         qrView.setImageBitmap(bitmap);
+        qrView.setVisibility(View.VISIBLE);
         setStatus(null);
         startCountdown();
         resumePolling(hooks);
@@ -1596,6 +1891,7 @@ public final class QrLogin extends Feature {
         stopPolling();
         stopCountdown();
         dismissDialog();
+        dismissCredentialsDialog();
         dismissFallbackPopup();
         token = null;
         pending = false;
