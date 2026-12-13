@@ -340,7 +340,68 @@ public final class QrLogin extends Feature {
             // 没有这个锚点：自定义凭据只在扫码请求里生效（可能与连接 api_id 不一致）
         }
 
+        // 9) 诊断：记录所有发出的 auth.exportLoginToken 请求（不只本模块的）。
+        //    和参考插件对比时，看两边的 api_id / hash 指纹 / except / flags 是否一致，
+        //    就能判断「服务端拒绝的是凭据本身」还是「参数不同」。
+        //    挂在 sendRequest 这种热路径上：非 export 请求只做一次类名比较，不做别的事。
+        try {
+            Method sendRequest = hooks.method(CONNECTIONS_MANAGER, "sendRequest",
+                    hooks.cls("org.telegram.tgnet.TLObject"),
+                    hooks.cls("org.telegram.tgnet.RequestDelegate"), int.class);
+            hooks.hook(sendRequest, "tf." + ID + "/exportProbe", chain -> {
+                try {
+                    Object request = chain.getArg(0);
+                    if (request != null && EXPORT_REQUEST.equals(request.getClass().getName())) {
+                        logExportProbe(hooks, request, QrSupport.intOf(chain.getArg(2), -1));
+                    }
+                } catch (Throwable ignored2) {
+                    // 诊断失败绝不影响请求
+                }
+                return chain.proceed();
+            });
+            count++;
+        } catch (Throwable ignored) {
+            // 没有这个锚点：少了对比手段，功能不受影响
+        }
+
         return count;
+    }
+
+    /**
+     * 诊断输出：只写 api_id 和 api_hash 的 SHA-256 前 4 字节（指纹，不可逆），
+     * 绝不把 api_hash 原文写进日志。
+     */
+    private static void logExportProbe(Hooks hooks, Object request, int flags) {
+        try {
+            int apiId = QrSupport.intOf(hooks.get(request, "api_id"), -1);
+            Object hash = hooks.get(request, "api_hash");
+            String digest = "null";
+            int hashLen = -1;
+            if (hash instanceof String) {
+                hashLen = ((String) hash).length();
+                digest = shortSha256((String) hash);
+            }
+            Object ids = hooks.get(request, "except_ids");
+            int except = ids instanceof java.util.List ? ((java.util.List<?>) ids).size() : -1;
+            Logs.d(QrSupport.TAG, "export probe: api_id=" + apiId + " hash=" + digest
+                    + "/len" + hashLen + " except=" + except + " flags=" + flags);
+        } catch (Throwable t) {
+            Logs.w(QrSupport.TAG, "export probe failed: " + t);
+        }
+    }
+
+    private static String shortSha256(String value) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] bytes = md.digest(value.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 4 && i < bytes.length; i++) {
+                sb.append(String.format(Locale.US, "%02x", Integer.valueOf(bytes[i] & 0xFF)));
+            }
+            return sb.toString();
+        } catch (Throwable t) {
+            return "?";
+        }
     }
 
     /** 更新列表里是否含 {@code updateLoginToken}（列表元素是 TLRPC.Update 子类）。 */
@@ -1288,6 +1349,7 @@ public final class QrLogin extends Feature {
         }
         hooks.set(request, "api_id", Integer.valueOf(QrSupport.appId(hooks)));
         hooks.set(request, "api_hash", appHash);
+        fillExceptIds(hooks, request);
         pending = true;
         pendingSince = System.currentTimeMillis();
         final boolean periodic = periodicExport;
@@ -1312,6 +1374,48 @@ public final class QrLogin extends Feature {
             if (polling) {
                 schedulePoll(hooks);
             }
+        }
+    }
+
+    /**
+     * 与参考实现（TAuxiliary 13.4.6.2 `C2011:653-657`）对齐：{@code except_ids} 填上本机
+     * 已登录账号的 user id。
+     *
+     * <p>官方语义是「列表里的账号不会再被这个二维码登录一次」，空表也能发；两个模块发出的
+     * 请求保持完全一致，出问题时才好逐字段对比。任何一步拿不到都静默跳过，不影响扫码。</p>
+     */
+    @SuppressWarnings("unchecked")
+    private static void fillExceptIds(Hooks hooks, Object request) {
+        try {
+            Object field = hooks.get(request, "except_ids");
+            if (!(field instanceof java.util.List)) {
+                return;
+            }
+            java.util.List<Object> ids = (java.util.List<Object>) field;
+            int max = QrSupport.intOf(
+                    hooks.getStatic("org.telegram.messenger.UserConfig", "MAX_ACCOUNT_COUNT"), 4);
+            int added = 0;
+            for (int i = 0; i < max; i++) {
+                Object config = hooks.callStatic("org.telegram.messenger.UserConfig", "getInstance",
+                        Integer.valueOf(i));
+                if (config == null) {
+                    continue;
+                }
+                Object activated = hooks.call(config, "isClientActivated");
+                if (!(activated instanceof Boolean) || !((Boolean) activated)) {
+                    continue;
+                }
+                Object userId = hooks.call(config, "getClientUserId");
+                if (userId instanceof Number) {
+                    ids.add(Long.valueOf(((Number) userId).longValue()));
+                    added++;
+                }
+            }
+            if (added > 0) {
+                Logs.d(QrSupport.TAG, "export: except_ids=" + added);
+            }
+        } catch (Throwable t) {
+            Logs.w(QrSupport.TAG, "export: fill except_ids failed: " + t);
         }
     }
 

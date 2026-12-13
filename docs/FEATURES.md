@@ -150,7 +150,8 @@
 
 1. 登录页底部自绘一个「QR 登录」入口（只在手机号登录页显示，压在宿主数字键盘上方）；
 2. 点开 → `auth.exportLoginToken`（`api_id`/`api_hash` 取 `BuildVars`；配置了自定义凭据时，
-   这两个静态字段在启动时已被替换成用户自己的值，见下）→ 拿到 `token` + `expires` →
+   这两个静态字段在启动时已被替换成用户自己的值，见下；`except_ids` 填本机已登录账号，
+   与参考实现一致）→ 拿到 `token` + `expires` →
    `tg://login?token=<base64url>` → `TelegramQRCodeWriter.encode(512)` 生成二维码 → 自建 Dialog 显示；
 3. 每 3 秒 `auth.importLoginToken` 轮询；token 到期自动重新 export；
 4. 成功（响应带 `authorization`）→ 反射调宿主 `LoginActivity#onAuthSuccess(...)`，
@@ -168,6 +169,13 @@ you can't use it now.`。模块的应对是「自定义 API 凭据」：QR 弹�
 `BuildVars.APP_ID` / `APP_HASH`，这样连接 api_id、手机号 `auth.sendCode`、扫码 export 共用同一套凭据
 （等价于「用自己的凭据重新打包」）。没配置时保持原行为，失败提示改成可操作的中文；`api_hash`
 属于凭据，任何日志都不写。
+
+**导出请求诊断（`export probe`）**：模块 hook `ConnectionsManager#sendRequest(TLObject,
+RequestDelegate, int)`，对 `TL_auth_exportLoginToken` 记一行
+`export probe: api_id=… hash=<api_hash 的 SHA-256 前 8 位>/len… except=… flags=…`。
+只留指纹、不写 api_hash 原文；因为挂在 sendRequest 上，**其它模块发出的 export 请求也会被记录**——
+和参考插件对比时，在同一个客户端里分别点两边的「QR 登录」，看两行参数是否一致，
+就能区分「服务端拒绝这把凭据」还是「请求参数不同」。
 
 **本地文件扫码**：宿主 `CameraScanActivity` 本来就有「选相册图片 → zxing 解码」的完整实现
 （`galleryButton` → `PhotoAlbumPickerActivity` → `tryReadQr`），只是 `needGalleryButton` 由调用方
