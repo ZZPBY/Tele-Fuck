@@ -21,6 +21,10 @@ import com.tele.fuck.core.Prefs;
  * <p>存的是 Telegram 进程自己的 {@link Prefs}（和开关同一份），所以登录页弹窗里填完即可，
  * 不需要模块 App 跨进程写宿主数据目录。api_hash 是凭据，<b>任何日志都不允许输出</b>；
  * 日志里只出现 api_id。</p>
+ *
+ * <p>另外支持「构建时注入的内置默认凭据」：本地把凭据写进 git-ignore 的可选类
+ * {@code QrBuiltIn}，构建出来的 APK 就按参考插件那样<b>装好即出二维码</b>；
+ * 公开仓库 / CI 没有这个类，行为回到手动填写。</p>
  */
 public final class QrCredentials {
 
@@ -42,6 +46,11 @@ public final class QrCredentials {
     /** 本次进程是否真的把自定义凭据写进了宿主静态字段（写入失败 / 没配置时为 false）。 */
     private static volatile boolean appliedToHost;
 
+    /** 构建时注入的内置默认凭据（可选类，见 {@link #builtIn()}）。 */
+    private static final String BUILT_IN_CLASS = "com.tele.fuck.features.impl.qr.QrBuiltIn";
+    private static final Object UNSET = new Object();
+    private static final Object[] BUILT_IN = new Object[]{UNSET};
+
     private QrCredentials() {
     }
 
@@ -49,15 +58,58 @@ public final class QrCredentials {
     // 读写配置
     // ------------------------------------------------------------------
 
-    /** 已保存的 api_id；未配置返回 0。 */
+    /** 已保存 / 内置的 api_id；都没有返回 0。 */
     public static int apiId() {
-        return Prefs.getInt(PREF_API_ID, 0);
+        int saved = Prefs.getInt(PREF_API_ID, 0);
+        if (saved > 0) {
+            return saved;
+        }
+        Object[] builtIn = builtIn();
+        return builtIn == null ? 0 : ((Integer) builtIn[0]).intValue();
     }
 
-    /** 已保存的 api_hash；未配置返回 null。 */
+    /** 已保存 / 内置的 api_hash；都没有返回 null。 */
     public static String apiHash() {
-        String hash = Prefs.getString(PREF_API_HASH, null);
-        return hash == null || hash.isEmpty() ? null : hash;
+        String saved = Prefs.getString(PREF_API_HASH, null);
+        if (saved != null && !saved.isEmpty()) {
+            return saved;
+        }
+        Object[] builtIn = builtIn();
+        return builtIn == null ? null : (String) builtIn[1];
+    }
+
+    /** 当前用的是不是构建时注入的内置默认凭据（日志/提示用，不暴露 api_hash）。 */
+    public static boolean usingBuiltIn() {
+        return Prefs.getInt(PREF_API_ID, 0) <= 0 && builtIn() != null;
+    }
+
+    /**
+     * 构建时注入的内置默认凭据。
+     *
+     * <p>实现成「可选类」{@code QrBuiltIn}：本地构建时我把 api_id / api_hash 写进
+     * {@code QrBuiltIn.java}（该文件在 .gitignore 里，不进仓库），模块就按参考插件那样
+     * 装好即出二维码；公开仓库 / CI 构建没有这个类，自动回到「手动填凭据」的行为。
+     * 只用反射读类，所以类不存在也能正常编译和运行。</p>
+     */
+    private static Object[] builtIn() {
+        Object cached = BUILT_IN[0];
+        if (cached == UNSET) {
+            try {
+                Class<?> type = Class.forName(BUILT_IN_CLASS);
+                int id = type.getField("API_ID").getInt(null);
+                Object hash = type.getField("API_HASH").get(null);
+                if (isValidApiId(id) && hash instanceof String && isValidApiHash((String) hash)) {
+                    cached = new Object[]{Integer.valueOf(id), hash};
+                    Logs.i(TAG, "creds: built-in api_id=" + id);
+                } else {
+                    cached = Boolean.FALSE;
+                }
+            } catch (Throwable t) {
+                cached = Boolean.FALSE;
+            }
+            BUILT_IN[0] = cached;
+        }
+        return cached instanceof Object[] ? (Object[]) cached : null;
     }
 
     /** 两项都合法才算配置完成。 */
@@ -196,7 +248,8 @@ public final class QrCredentials {
                 && hash.equals(readHash);
         appliedToHost = ok;
         if (ok) {
-            Logs.i(TAG, "creds: custom api_id=" + id + " applied to BuildVars");
+            Logs.i(TAG, "creds: " + (usingBuiltIn() ? "built-in" : "custom")
+                    + " api_id=" + id + " applied to BuildVars");
         } else {
             Logs.w(TAG, "creds: custom api_id=" + id + " NOT applied (BuildVars field missing?)");
         }

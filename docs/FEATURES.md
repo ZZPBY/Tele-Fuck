@@ -181,6 +181,12 @@ RequestDelegate, int)`，对 `TL_auth_exportLoginToken` 记一行
 （`galleryButton` → `PhotoAlbumPickerActivity` → `tryReadQr`），只是 `needGalleryButton` 由调用方
 传参、扫码登录场景传的是 `false`。模块把它打开，并补回宿主因同一开关而跳过的 login token 校验。
 
+**内置默认凭据（可选，不进仓库）**：本地构建时把 api_id / api_hash 写进可选类
+`QrBuiltIn`（`app/src/main/java/com/tele/fuck/features/impl/qr/QrBuiltIn.java`，已在 `.gitignore`），
+启动时与手动填写的凭据走同一条路（`QrCredentials` 反射读取，类不存在就跳过），
+APK 装好即出二维码；公开仓库 / CI 构建没有这个类，行为回到手动填写。
+注意：APK 里的 api_hash 可被提取，公开发布版不要内置凭据。
+
 ## 7. 安装与开关
 
 44 个功能在 `features/GroupXxx.create()` 里登记；`Features.all()` 汇总后：

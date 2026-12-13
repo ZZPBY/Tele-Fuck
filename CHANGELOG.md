@@ -8,6 +8,7 @@
 - 修复 QR 弹窗还没拿到二维码时显示「到期时间 0:00」和一块空白。
 - 导出请求的 `except_ids` 按参考实现填已登录账号，参数与参考版一致。
 - 新增 `export probe` 诊断日志：记录任意模块发出的 `exportLoginToken` 的 api_id / hash 指纹 / except / flags。
+- 支持构建时内置默认 API 凭据（本地可选类 `QrBuiltIn`，不入仓库）：装好即出二维码，仍可覆盖/清除。
 
 ## 13.4.6-1
 
