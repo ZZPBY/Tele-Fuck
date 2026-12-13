@@ -177,6 +177,13 @@ RequestDelegate, int)`，对 `TL_auth_exportLoginToken` 记一行
 和参考插件对比时，在同一个客户端里分别点两边的「QR 登录」，看两行参数是否一致，
 就能区分「服务端拒绝这把凭据」还是「请求参数不同」。
 
+**频率控制（2026-12-13）**：二维码有效期用宿主的 `ConnectionsManager#getCurrentTime()`（服务器时间）
+和 `SystemClock.elapsedRealtime()` 计算，不用设备墙钟——设备时间不准时，服务端返回的 `expires`
+会算成负数，旧逻辑会按 5 秒兜底并每 5 秒重发一次 `exportLoginToken`，很容触发
+`API_ID_PUBLISHED_FLOOD`（参考实现用同一套服务器时间，所以不容易踩中）。同时：
+自动重发 export 至少间隔 20 秒；命中 `API_ID_PUBLISHED_FLOOD` 后进入 120 秒冷却，
+冷却期内不再自动重发，提示「稍后再试」并保留手动凭据兜底。
+
 **本地文件扫码**：宿主 `CameraScanActivity` 本来就有「选相册图片 → zxing 解码」的完整实现
 （`galleryButton` → `PhotoAlbumPickerActivity` → `tryReadQr`），只是 `needGalleryButton` 由调用方
 传参、扫码登录场景传的是 `false`。模块把它打开，并补回宿主因同一开关而跳过的 login token 校验。

@@ -9,6 +9,8 @@
 - 导出请求的 `except_ids` 按参考实现填已登录账号，参数与参考版一致。
 - 新增 `export probe` 诊断日志：记录任意模块发出的 `exportLoginToken` 的 api_id / hash 指纹 / except / flags。
 - 支持构建时内置默认 API 凭据（本地可选类 `QrBuiltIn`，不入仓库）：装好即出二维码，仍可覆盖/清除。
+- 修复设备时钟不准时二维码每 5 秒重发 export、进而触发 `API_ID_PUBLISHED_FLOOD` 的问题：改用宿主服务器时间算有效期。
+- 自动重发 export 至少间隔 20 秒；命中 `PUBLISHED_FLOOD` 后冷却 120 秒，并提示稍后重试。
 
 ## 13.4.6-1
 

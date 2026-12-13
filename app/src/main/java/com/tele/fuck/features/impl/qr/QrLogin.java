@@ -14,6 +14,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.util.Base64;
 import android.util.Log;
@@ -116,6 +117,12 @@ public final class QrLogin extends Feature {
     private static final long POLL_INTERVAL_MS = 1000L;
     /** 每第 N 次 import 轮询改发一次 export（≈9 秒）。 */
     private static final int PERIODIC_EXPORT_EVERY = 3;
+    /** 两次自动 export 的最小间隔：设备时钟异常 / 服务端时间抖动时不要连发，否则会触发 PUBLISHED_FLOOD。 */
+    private static final long MIN_EXPORT_INTERVAL_MS = 20000L;
+    /** 命中 API_ID_PUBLISHED_FLOOD 后的冷却时间：冷却期内不再自动 export。 */
+    private static final long FLOOD_COOLDOWN_MS = 120000L;
+    /** 服务端 expires 与服务器时间之差异常（设备时钟被改）时的默认二维码有效期。 */
+    private static final int DEFAULT_TOKEN_LIFETIME_SECONDS = 30;
 
     private static final String TEXT_LOADING = "正在获取二维码…";
     private static final String TEXT_TWO_FACTOR =
@@ -145,7 +152,16 @@ public final class QrLogin extends Feature {
     private Activity activity;
     private PopupWindow fallbackPopup;
     private byte[] token;
-    private long expiresAtMs;
+    /**
+     * 二维码到期的「设备开机时长」时间点（{@link android.os.SystemClock#elapsedRealtime()}）。
+     * 不用设备墙钟：设备时间被改/不同步时，服务端给的 expires（Unix 时间）会算成负数，
+     * 这里按 30 秒兜底，绝不会因为时钟偏差把二维码当成“已过期”而每 5 秒重发一次 export。
+     */
+    private long expiresAtElapsed;
+    /** 最近一次 export 的设备开机时长，用来限制自动重发频率（避免触发 flood）。 */
+    private long lastExportElapsed;
+    /** API_ID_PUBLISHED_FLOOD 冷却截止的设备开机时长。 */
+    private long floodedUntilElapsed;
     private boolean pending;
     private long pendingSince;
     private boolean migrating;
@@ -923,6 +939,9 @@ public final class QrLogin extends Feature {
         polling = false;
         pollCount = 0;
         periodicExport = false;
+        expiresAtElapsed = 0L;
+        lastExportElapsed = 0L;
+        floodedUntilElapsed = 0L;
         try {
             Dialog created = buildDialog(hooks, context);
             if (created == null) {
@@ -1299,7 +1318,8 @@ public final class QrLogin extends Feature {
         if (countdownView == null) {
             return;
         }
-        long remainingSeconds = Math.max(0L, (expiresAtMs - System.currentTimeMillis() + 999L) / 1000L);
+        long remainingSeconds = Math.max(0L,
+                (expiresAtElapsed - SystemClock.elapsedRealtime() + 999L) / 1000L);
         countdownView.setText(TEXT_EXPIRES + formatDuration(remainingSeconds));
         countdownView.setVisibility(View.VISIBLE);
     }
@@ -1352,6 +1372,7 @@ public final class QrLogin extends Feature {
         fillExceptIds(hooks, request);
         pending = true;
         pendingSince = System.currentTimeMillis();
+        lastExportElapsed = SystemClock.elapsedRealtime();
         final boolean periodic = periodicExport;
         periodicExport = false;
         boolean sent = QrSupport.send(hooks, connectionsManager(hooks), request, new QrSupport.Result() {
@@ -1532,6 +1553,8 @@ public final class QrLogin extends Feature {
     private void onPublishedApiId(Hooks hooks, String text) {
         stopPolling();
         hideCountdown();
+        // 冷却：flood 通常是临时频率限制，冷却期内不再自动重发 export（手动重开弹窗可再试）
+        floodedUntilElapsed = SystemClock.elapsedRealtime() + FLOOD_COOLDOWN_MS;
         boolean configured = QrCredentials.configured();
         boolean applied = QrCredentials.appliedToHost();
         if (configured && !applied) {
@@ -1540,14 +1563,17 @@ public final class QrLogin extends Feature {
             setStatus("自己的 api_id 也被告知已公开（" + text
                     + "）。请重新核对 my.telegram.org 里的 api_id / api_hash。");
         } else {
-            setStatus("Telegram 已封禁客户端内置的 API ID（" + text
-                    + "）。请填写自己的 API ID / Hash 后重启 Telegram。");
+            // 这个错误是服务端对公开 api_id 的临时频率限制（名字里的 FLOOD），等一会重试常常就好了；
+            // 频繁点按会延长限制，所以先停自动重发，同时保留“用自己的凭据”这条兜底。
+            setStatus("Telegram 暂时限制了扫码请求（" + text
+                    + "），请等几分钟再试；也可以填入自己的 API ID / Hash。");
         }
         if (credentialsButton != null) {
             credentialsButton.setVisibility(View.VISIBLE);
         }
         Logs.w(QrSupport.TAG, "export: published api_id rejected (" + text
-                + "), configured=" + configured + " applied=" + applied);
+                + "), configured=" + configured + " applied=" + applied
+                + ", cooldown=" + (FLOOD_COOLDOWN_MS / 1000L) + "s");
     }
 
     private void handleImportResponse(Hooks hooks, Object response, Object error) {
@@ -1603,9 +1629,18 @@ public final class QrLogin extends Feature {
         token = tokenValue;
         migrating = false;
         lastImportError = null;
-        long now = System.currentTimeMillis();
-        long expiresMs = expires > 0 ? expires * 1000L : now + 30000L;
-        expiresAtMs = Math.max(expiresMs, now + 5000L);
+        long nowElapsed = SystemClock.elapsedRealtime();
+        // 参考实现（TAuxiliary C2011:520-525）用宿主的 getCurrentTime()（服务器时间）算剩余时间；
+        // 这里同样用服务器时间，再用 elapsedRealtime 换算成“多久之后过期”，
+        // 这样设备墙钟被改/不同步也不会把二维码误判为已过期而每 5 秒重发 export。
+        int serverNow = serverNow(hooks);
+        int remaining = expires > 0 ? expires - serverNow : DEFAULT_TOKEN_LIFETIME_SECONDS;
+        if (remaining <= 0) {
+            remaining = DEFAULT_TOKEN_LIFETIME_SECONDS;
+        } else if (remaining > 300) {
+            remaining = 300;
+        }
+        expiresAtElapsed = nowElapsed + remaining * 1000L;
         // 与参考实现（TAuxiliary C2001:501，android.util.Base64.encodeToString(token, 11)）完全一致：
         // 11 = URL_SAFE(8) | NO_WRAP(2) | NO_PADDING(1)。
         // Telegram 的扫码端用 Base64.decode(code, URL_SAFE) 解，两种都能解；
@@ -1636,7 +1671,7 @@ public final class QrLogin extends Feature {
         startCountdown();
         resumePolling(hooks);
         Logs.d(QrSupport.TAG, "qr: shown tokenLen=" + tokenValue.length
-                + " expiresIn=" + Math.max(0L, (expiresAtMs - now) / 1000L) + "s");
+                + " expiresIn=" + remaining + "s");
     }
 
     /**
@@ -1912,7 +1947,14 @@ public final class QrLogin extends Feature {
         if (!polling || !isLive(hooks) || token == null) {
             return;
         }
-        if (System.currentTimeMillis() >= expiresAtMs) {
+        long nowElapsed = SystemClock.elapsedRealtime();
+        if (nowElapsed >= expiresAtElapsed) {
+            // 自动重发要克制：两次 export 至少隔 20 秒，避免时钟异常/服务端抖动时连发触发 flood
+            if (nowElapsed - lastExportElapsed < MIN_EXPORT_INTERVAL_MS
+                    || nowElapsed < floodedUntilElapsed) {
+                schedulePoll(hooks);
+                return;
+            }
             // token 过期：重新 export（对话框里会换成新二维码）
             setStatus(TEXT_LOADING);
             exportRequest(hooks);
@@ -2018,6 +2060,27 @@ public final class QrLogin extends Feature {
         }
         int index = account instanceof Number ? ((Number) account).intValue() : 0;
         return hooks.callStatic(CONNECTIONS_MANAGER, "getInstance", Integer.valueOf(index));
+    }
+
+    /**
+     * 宿主的服务器时间（秒），对应 {@code ConnectionsManager#getCurrentTime()}。
+     * 参考实现（TAuxiliary C1212.m2688）算二维码剩余有效期时用的就是它；
+     * 拿不到时退回设备时间（此时 expires 差异会走 30 秒兜底，不会连发）。
+     */
+    private static int serverNow(Hooks hooks) {
+        try {
+            Object manager = hooks.callStatic(CONNECTIONS_MANAGER, "getInstance", Integer.valueOf(0));
+            Object value = manager == null ? null : hooks.call(manager, "getCurrentTime");
+            if (value instanceof Number) {
+                int seconds = ((Number) value).intValue();
+                if (seconds > 0) {
+                    return seconds;
+                }
+            }
+        } catch (Throwable ignored) {
+            // 落到设备时间
+        }
+        return (int) (System.currentTimeMillis() / 1000L);
     }
 
     private synchronized Handler handler() {
