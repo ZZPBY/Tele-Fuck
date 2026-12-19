@@ -453,7 +453,7 @@ Dialog(window fullscreen, transparent)
 - **默认状态**：41 项默认全关，所以首次打开摘要显示 `0 / 41`；样式稿里的 `12 / 41` 只是示意。
 - **设置面板图标仍为 Canvas 手绘**：不依赖模块 drawable；只有 Telegram 设置入口行会通过模块 `ApplicationInfo` 读取 App 图标，加载失败时回退到宿主的纸飞机图标。
 - **设置入口行（2026-12-19）**：由 `TextSettingsCell` 改为宿主原生 `SettingCell.Factory` 样式（模块 App 图标 + 名称 + 简介），放在资料卡后的第一位；右侧不再显示「已开启 N / 44」。
-- **App 右上角设置（2026-12-19）**：在 GitHub 说明图标右侧新增齿轮「设置」，可隐藏说明图标；偏好写入模块 App 自己的 SharedPreferences，只影响 App 首页。
+- **App 右上角设置（2026-12-19）**：在 GitHub 说明图标右侧新增齿轮「设置」，可隐藏手机桌面上的应用图标；桌面入口是独立的 `LauncherAlias`，隐藏它不影响 `MainActivity` 的 LSPosed / Vector 模块设置入口，仍可从那里打开 App 恢复。
 - **未实机验证**：本次没有设备；JVM 测试与构建通过，但设置页/App 的真实渲染还需在 Telegram 里打开确认。
 
 ---

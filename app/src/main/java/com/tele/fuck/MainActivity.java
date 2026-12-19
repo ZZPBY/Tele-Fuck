@@ -41,7 +41,6 @@ public class MainActivity extends Activity {
     private UiTokens t;
     private ScrollView scroll;
     private View stepsCard;
-    private View docsButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -67,7 +66,6 @@ public class MainActivity extends Activity {
         buildCompat(root);
         buildFooter(root);
 
-        applyDocsVisibility();
         setContentView(scroll);
         EdgeToEdge.apply(this, scroll, t);
     }
@@ -101,10 +99,10 @@ public class MainActivity extends Activity {
         head.addView(block, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        docsButton = headerButton(TfIcons.CODE, "GitHub 仓库", v -> openGithub());
+        FrameLayout github = headerButton(TfIcons.CODE, "GitHub 仓库", v -> openGithub());
         LinearLayout.LayoutParams ghParams = new LinearLayout.LayoutParams(dp(38), dp(38));
         ghParams.topMargin = dp(4);
-        head.addView(docsButton, ghParams);
+        head.addView(github, ghParams);
 
         FrameLayout settings = headerButton(TfIcons.GEAR, "设置", v -> openSettings());
         LinearLayout.LayoutParams settingsParams = new LinearLayout.LayoutParams(dp(38), dp(38));
@@ -480,13 +478,7 @@ public class MainActivity extends Activity {
     }
 
     private void openSettings() {
-        AppSettingsDialog.show(this, t, this::applyDocsVisibility);
-    }
-
-    private void applyDocsVisibility() {
-        if (docsButton != null) {
-            docsButton.setVisibility(AppSettingsDialog.hideDocsIcon(this) ? View.GONE : View.VISIBLE);
-        }
+        AppSettingsDialog.show(this, t);
     }
 
     private void scrollToSteps() {

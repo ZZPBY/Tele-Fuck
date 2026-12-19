@@ -2,8 +2,9 @@ package com.tele.fuck.ui;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ComponentName;
 import android.content.Context;
-import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -15,35 +16,51 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /**
  * 模块 App 的「设置」弹窗。
  *
- * <p>目前只有一项：隐藏右上角的说明图标（GitHub 仓库入口）。偏好保存在模块 App 自己的
- * SharedPreferences 里，只影响 App 首页，不写 Telegram 宿主偏好。</p>
+ * <p>目前只有一项：隐藏手机桌面上的应用图标。启动入口独立成 {@code LauncherAlias}，
+ * 这里只开关这个 alias；{@code MainActivity} 仍保留 LSPosed / Vector 的模块设置入口，
+ * 所以隐藏桌面图标后仍可从模块管理器打开本应用恢复。</p>
  */
 public final class AppSettingsDialog {
 
-    private static final String PREFS = "telefuck_app";
-    private static final String KEY_HIDE_DOCS = "hide_docs_icon";
+    private static final String LAUNCHER_ALIAS = "com.tele.fuck.LauncherAlias";
 
     private AppSettingsDialog() {
     }
 
-    /** 是否隐藏右上角的 GitHub / 说明图标。 */
-    public static boolean hideDocsIcon(Context context) {
+    /** 桌面图标当前是否被隐藏。 */
+    public static boolean isLauncherHidden(Context context) {
         if (context == null) {
             return false;
         }
-        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getBoolean(KEY_HIDE_DOCS, false);
+        try {
+            int state = context.getPackageManager().getComponentEnabledSetting(
+                    new ComponentName(context.getPackageName(), LAUNCHER_ALIAS));
+            return state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                    || state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
+                    || state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
-    public static void show(final Activity activity, final UiTokens t, final Runnable onChanged) {
+    private static void setLauncherHidden(Activity activity, boolean hidden) {
+        PackageManager pm = activity.getPackageManager();
+        ComponentName alias = new ComponentName(activity.getPackageName(), LAUNCHER_ALIAS);
+        int state = hidden
+                ? PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                : PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        pm.setComponentEnabledSetting(alias, state, PackageManager.DONT_KILL_APP);
+    }
+
+    public static void show(final Activity activity, final UiTokens t) {
         if (activity == null) {
             return;
         }
-        final SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         final Dialog dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
@@ -61,7 +78,7 @@ public final class AppSettingsDialog {
 
         TextView title = text(activity, "设置", 16f, UiTokens.bold(), t.text);
         card.addView(title, matchWrap());
-        TextView hint = text(activity, "仅保存在本机，只影响模块 App 首页", 9.5f,
+        TextView hint = text(activity, "仅修改本机桌面显示，可随时恢复", 9.5f,
                 UiTokens.regular(), t.text2);
         hint.setPadding(0, dp(activity, 4), 0, dp(activity, 14));
         card.addView(hint, matchWrap());
@@ -74,9 +91,9 @@ public final class AppSettingsDialog {
 
         LinearLayout texts = new LinearLayout(activity);
         texts.setOrientation(LinearLayout.VERTICAL);
-        TextView label = text(activity, "隐藏说明图标", 12f, UiTokens.medium(), t.text);
+        TextView label = text(activity, "隐藏桌面图标", 12f, UiTokens.medium(), t.text);
         texts.addView(label, matchWrap());
-        TextView desc = text(activity, "隐藏右上角的 GitHub 仓库图标", 9.5f,
+        TextView desc = text(activity, "不在手机桌面显示 Tele-Fuck 图标", 9.5f,
                 UiTokens.regular(), t.text2);
         desc.setPadding(0, dp(activity, 2), 0, 0);
         texts.addView(desc, matchWrap());
@@ -84,12 +101,19 @@ public final class AppSettingsDialog {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         final TfSwitch toggle = new TfSwitch(activity).colors(t.switchOff, t.switchOn);
-        toggle.setCheckedSilently(prefs.getBoolean(KEY_HIDE_DOCS, false));
-        toggle.setContentDescription("隐藏说明图标");
+        toggle.setCheckedSilently(isLauncherHidden(activity));
+        toggle.setContentDescription("隐藏桌面图标");
         toggle.listener((view, checked) -> {
-            prefs.edit().putBoolean(KEY_HIDE_DOCS, checked).apply();
-            if (onChanged != null) {
-                onChanged.run();
+            try {
+                setLauncherHidden(activity, checked);
+                Toast.makeText(activity,
+                        checked
+                                ? "桌面图标已隐藏；可从 LSPosed / Vector 的模块设置打开本应用"
+                                : "桌面图标已恢复",
+                        Toast.LENGTH_LONG).show();
+            } catch (Throwable t2) {
+                toggle.setCheckedSilently(!checked);
+                Toast.makeText(activity, "修改桌面图标失败：" + t2, Toast.LENGTH_LONG).show();
             }
         });
         LinearLayout.LayoutParams toggleParams = new LinearLayout.LayoutParams(
@@ -98,6 +122,12 @@ public final class AppSettingsDialog {
         row.addView(toggle, toggleParams);
         row.setOnClickListener(v -> toggle.performClick());
         card.addView(row, matchWrap());
+
+        TextView note = text(activity,
+                "隐藏后仍可从 LSPosed / Vector 的模块设置打开本应用恢复。",
+                9f, UiTokens.regular(), t.text2);
+        note.setPadding(dp(activity, 2), dp(activity, 10), dp(activity, 2), 0);
+        card.addView(note, matchWrap());
 
         TextView done = text(activity, "完成", 12f, UiTokens.medium(), t.accent);
         done.setGravity(Gravity.CENTER);
