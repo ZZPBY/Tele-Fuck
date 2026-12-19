@@ -38,8 +38,10 @@ import com.tele.fuck.core.Prefs;
 import com.tele.fuck.core.Version;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * 方案 A「原生 · Telegram」设置面板。
@@ -66,6 +68,12 @@ public final class TfSettingsDialog {
     private final List<GroupSection> sections = new ArrayList<>();
 
     private boolean onlyEnabled;
+
+    /**
+     * 「已开启」过滤在本次设置会话里锁定的功能 id：进入过滤后关闭某个功能，
+     * 它仍留在列表里（显示为关闭状态，可再次打开），退出设置面板重新进入时才重新计算。
+     */
+    private final Set<String> enabledFilterIds = new HashSet<>();
 
     private TfSettingsDialog(Activity activity) {
         this.activity = activity;
@@ -287,6 +295,9 @@ public final class TfSettingsDialog {
         filterChip.setBackground(t.chipBg(false));
         filterChip.setOnClickListener(v -> {
             onlyEnabled = !onlyEnabled;
+            if (onlyEnabled) {
+                latchEnabledFilter();
+            }
             applyFilter();
         });
         filterIcon = icon(TfIcons.CHECK, t.text2, 12);
@@ -381,6 +392,20 @@ public final class TfSettingsDialog {
     // 过滤 / 刷新
     // ------------------------------------------------------------------
 
+    /**
+     * 把当前已开启的功能记进「已开启」过滤的快照。
+     *
+     * <p>这里只追加不删除：过滤期间关闭功能不会让对应行消失；退出模块设置再进入时
+     * 会新建面板实例，按最新开关状态重新生成快照，关闭的功能才会真正从「已开启」列表消失。</p>
+     */
+    private void latchEnabledFilter() {
+        for (Feature feature : Features.visible()) {
+            if (Prefs.on(feature.id, Features.defaultOn(feature))) {
+                enabledFilterIds.add(feature.id);
+            }
+        }
+    }
+
     private void applyFilter() {
         if (search == null) {
             return;
@@ -396,7 +421,7 @@ public final class TfSettingsDialog {
                         || (row.feature.title + " " + (row.summaryText == null ? "" : row.summaryText))
                         .toLowerCase(Locale.ROOT).contains(query);
                 if (onlyEnabled) {
-                    match = match && Prefs.on(row.feature.id, Features.defaultOn(row.feature));
+                    match = match && enabledFilterIds.contains(row.feature.id);
                 }
                 row.matched = match;
                 if (match) {
