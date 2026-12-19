@@ -18,6 +18,3 @@ local.properties
 # temp files
 *.log
 *.tmp
-
-# built-in API credentials injected for local builds (never commit)
-app/src/main/java/com/tele/fuck/features/impl/qr/QrBuiltIn.java

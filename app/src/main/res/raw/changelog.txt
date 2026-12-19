@@ -4,12 +4,10 @@
 
 - 新增：长按聊天页「所有」标签的菜单里不再显示「显示未读」选项。
 - 修复二维码登录误报 `API_ID_PUBLISHED_FLOOD`：启动时上报官方签名证书指纹，内置 api_id 直接出码。
-- 保留「自定义 API 凭据」兜底：启动时替换 `BuildVars` 的 APP_ID / APP_HASH，手机号登录与扫码登录共用。
-- QR 登录失败时给出可操作的中文提示，并可就地填写 / 清除凭据；`api_hash` 不写日志。
+- 移除二维码登录的自定义 API 凭据兜底：不再提供手填 / `QrBuiltIn` 入口，被拒时只冷却后重试。
 - 修复 QR 弹窗还没拿到二维码时显示「到期时间 0:00」和一块空白。
 - 导出请求的 `except_ids` 按参考实现填已登录账号，参数与参考版一致。
 - 新增 `export probe` 诊断日志：记录任意模块发出的 `exportLoginToken` 的 api_id / hash 指纹 / except / flags。
-- 支持构建时内置默认 API 凭据（本地可选类 `QrBuiltIn`，不入仓库）：装好即出二维码，仍可覆盖/清除。
 - 修复设备时钟不准时二维码每 5 秒重发 export、进而触发 `API_ID_PUBLISHED_FLOOD` 的问题：改用宿主服务器时间算有效期。
 - 自动重发 export 至少间隔 20 秒；命中 `PUBLISHED_FLOOD` 后冷却 120 秒，并提示稍后重试。
 
