@@ -13,11 +13,15 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ClassInitProbe;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.LaunchActivity;
+import org.telegram.ui.SettingsActivity;
 import org.telegram.ui.Cells.ChatMessageCell;
+import org.telegram.ui.Components.UItem;
+import org.telegram.ui.Components.UniversalAdapter;
 
 import android.app.AppComponentFactory;
 import android.content.SharedPreferences;
@@ -25,6 +29,7 @@ import android.content.pm.ApplicationInfo;
 import android.os.ParcelFileDescriptor;
 import android.os.Bundle;
 import android.view.MotionEvent;
+import android.view.View;
 
 import java.io.FileNotFoundException;
 import java.lang.reflect.Constructor;
@@ -292,6 +297,34 @@ public final class TeleFuckHarness {
         check("version log reports supported range",
                 containsLog("Telegram 13.4.4 (module supports 13.2.1+)"),
                 "logs=" + LOGS);
+
+        // ------------------------------------ Telegram 设置入口（原生 SettingCell）
+        Method fillItems = SettingsActivity.class.getDeclaredMethod(
+                "fillItems", ArrayList.class, UniversalAdapter.class);
+        Method settingsClick = SettingsActivity.class.getDeclaredMethod(
+                "onClick", UItem.class, View.class, int.class, float.class, float.class);
+        checkHook(fillItems, "SettingsActivity#fillItems");
+        checkHook(settingsClick, "SettingsActivity#onClick");
+        SettingsActivity settings = new SettingsActivity();
+        ArrayList<UItem> settingsItems = new ArrayList<>();
+        UItem topShadow = new UItem(-1);
+        settingsItems.add(topShadow);
+        call(fillItems, settings, settingsItems, new UniversalAdapter());
+        UItem entry = settingsItems.size() > 1 ? settingsItems.get(1) : null;
+        check("settings entry is the first option after the header",
+                settingsItems.size() == 2 && settingsItems.get(0) == topShadow,
+                "items=" + settingsItems.size());
+        check("settings entry uses native SettingCell with icon + title + description",
+                entry != null
+                        && entry.id == 0x5F0C0001
+                        && entry.viewType == SettingsActivity.SettingCell.Factory.VIEW_TYPE
+                        && "Tele-Fuck".equals(String.valueOf(entry.text))
+                        && entry.iconResId == R.drawable.send_plane_24
+                        && entry.subtext != null
+                        && entry.subtext.toString().contains("本地会员")
+                        && entry.subtext.toString().contains("二维码登录等增强"),
+                "entry=" + (entry == null ? "null" : entry.text + "/" + entry.subtext
+                        + " icon=" + entry.iconResId + " type=" + entry.viewType));
 
         // ------------------------------------------- getCurrentUser forces field
         UserConfig config1 = UserConfig.getInstance(1);

@@ -199,7 +199,7 @@
 4. **分组进度**：每组标题右侧/副标题显示 `8 项 · 3 项已开启`；折叠时也保留进度。
 5. **批量操作**：全部开启 / 全部关闭要**二次确认**（41 项全开不是小事）；导出日志保留。
 6. **版本门槛**：`feature.versionOk() == false` 的行显示为 disabled，并在副标题后加“需要 Telegram ≥ x.y”；不静默隐藏，避免用户以为功能丢了。
-7. **入口行**：Telegram 设置里的 `Tele-Fuck` 行，右侧 value 从“共 41 项”改成“已开启 12 / 41”，打开面板前就能看到状态。入口行本身保持宿主 `TextSettingsCell`，不强行改样式。
+7. **入口行（2026-12-19 更新）**：Telegram 设置里的 `Tele-Fuck` 行改为复用宿主 `SettingsActivity.SettingCell.Factory`，和原生选项一样显示「紫蓝渐变圆角图标（纸飞机）+ 名称 + 一句简介」，并固定在资料卡后的第一位；不再使用 `TextSettingsCell` 与右侧开启计数。
 8. **隐藏项说明**：二维码两项默认开启但不在面板显示；可在 App 的“兼容性/说明”里提一句，不需要在设置页加行。
 
 ### 4.2 插件 App
@@ -313,7 +313,7 @@
 | `TfAppHome` | 插件 App 的头部/主卡/快捷入口/信息卡（供 `MainActivity` 组合） |
 | `TfChangelog` | 更新日志时间线（供 `ChangelogActivity`） |
 
-`SettingsEntry` 小改一处：统计 `Features.visible()` 里 `Prefs.on(...)` 的数量，`asSettingsCell` 的 value 用“已开启 N / 41”。
+`SettingsEntry`：用宿主 `SettingCell.Factory.of(...)` 生成同款「图标 + 标题 + 简介」行，插在设置列表第一位；旧版 `asSettingsCell` 仅作兜底。
 
 ### 6.2 结构示意
 
@@ -396,7 +396,7 @@ Dialog(window fullscreen, transparent)
 
 1. `UiTokens` + `TfSwitch` + `TfRingView` + 图标资源（先做可复用底座）。
 2. `TfSettingsDialog`：顶栏、摘要、搜索、分组、底栏；替换现有 `SettingsScreen.show()`。
-3. `SettingsEntry` 的入口行计数。
+3. `SettingsEntry` 的入口行改为原生「图标 + 名称 + 简介」样式。
 4. `MainActivity` 重做；`ChangelogActivity` 时间线。
 5. 亮/暗、字体缩放、三客户端实机回归；性能/内存/滚动检查。
 6. 如选 B/C/D，再按对应 token 换皮肤；**不要**在业务代码里散落色值。
@@ -407,7 +407,7 @@ Dialog(window fullscreen, transparent)
 - [ ] 浅色、深色、系统字体 1.0 / 1.3 倍下无截断、无重叠。
 - [ ] 41 项全部可见、可搜索、可单独开关；默认值未变（全部关，二维码隐藏开）。
 - [ ] 搜索“撤回 / 秒 / 会员”能命中；无结果有空状态。
-- [ ] 全部开启/关闭有确认；完成后摘要、分组进度、入口行同步。
+- [ ] 全部开启/关闭有确认；完成后摘要、分组进度同步。
 - [ ] 版本不满足的行 disabled，并有说明。
 - [ ] 导出日志、更新日志、返回、滚动位置正常。
 - [ ] 无新的 Hook/安装期宿主静态访问；`run-tests.ps1` 全过；`build.ps1` 成功。
@@ -439,7 +439,7 @@ Dialog(window fullscreen, transparent)
 | `ui/EdgeToEdge.java` | App 页在 Android 15 edge-to-edge 下的系统栏避让 |
 | `ui/ChangelogData.java` | 更新日志解析 |
 | `core/SettingsScreen.java` | 入口收口到 `TfSettingsDialog`，保留 `enabledCount()` |
-| `core/SettingsEntry.java` | 入口行显示“已开启 N / 41” |
+| `core/SettingsEntry.java` | 入口行复用宿主 `SettingCell`：图标 + 标题 + 简介，置顶 |
 | `MainActivity.java` | A 版 App 首页 |
 | `ChangelogActivity.java` | A 版时间线更新日志 |
 | `version.properties` / `CHANGELOG.md` / `Version.java` | 13.4.4-2 / 7407929 |
@@ -452,6 +452,7 @@ Dialog(window fullscreen, transparent)
 - **底部操作条**：实现为普通底栏（不覆盖列表），比样式稿的悬浮条更稳、更好点按。
 - **默认状态**：41 项默认全关，所以首次打开摘要显示 `0 / 41`；样式稿里的 `12 / 41` 只是示意。
 - **设置面板不能使用插件 drawable**：宿主进程拿不到模块资源，图标全部改为 Canvas 手绘。
+- **设置入口行（2026-12-19）**：由 `TextSettingsCell` 改为宿主原生 `SettingCell.Factory` 样式（图标 + 名称 + 简介），放在资料卡后的第一位；右侧不再显示「已开启 N / 44」。
 - **未实机验证**：本次没有设备；JVM 测试与构建通过，但设置页/App 的真实渲染还需在 Telegram 里打开确认。
 
 ---
