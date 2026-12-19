@@ -1,4 +1,4 @@
-# 功能明细（45 项 = 43 个可见开关 + 2 个隐藏能力）
+# 功能明细（46 项 = 44 个可见开关 + 2 个隐藏能力）
 
 每项一行：**锚点**是 Telegram 13.4.4 / 13.4.6 上实际 Hook 的位置（`类#方法`），
 **条数**是安装的锚点数量。所有 Hook 内部都用 `hooks.on(id)` 实时判断开关，关掉即等价原生行为。
@@ -64,6 +64,7 @@
 | 其他用户订阅加入频道时间精确到秒 | `customFormatDateJoined` | 开 | `LocaleController#formatJoined(long)` | 1 |
 | 在对话中显示时间精确到秒 | `addSecondsToTime` | 开 | `ChatMessageCell#timeString(...)`（**13.2.1+**） | 1 |
 | 在浮动日期后附上具体时间 | `setCustomDateAndTime` | 开 | `ChatActionCell#setCustomDate(int,boolean,boolean)`（before：写 `customDate`/`customText` 后跳过原方法） | 1 |
+| 点击消息时间显示详细信息 | `showTimeHint` | 关 | `ChatMessageCell#checkDateMotionEvent(MotionEvent)`（开启时让非导入消息的时间可点，抬起后弹出宿主 `HintView2`：精确到秒的原始发送时间 / 编辑时间 / 转发来源时间；导入的转发保持原生提示） | 1 |
 | 受限时间精确到秒 | `customFormatDateBan` | 开 | `LocaleController#formatDateForBan(long)` | 1 |
 | 最后上线时间精确到秒 | `customFormatDateOnline` | 开 | `LocaleController#formatDateOnline(long,boolean[])`（不动 `madeShorter` 出参） | 1 |
 | 在资料页显示 ID | `showIdInProfile` | 开 | `ProfileActivity#createView` / `#updateProfileData` / `#needLayout` | 3 |
@@ -73,6 +74,13 @@
 **风险/边界**
 - 5 个秒级功能各挂**互不相同**的出口，复用宿主自带的 `getFormatterDay()` / `getFormatterDayWithSeconds()`，
   不自造 formatter；注入前先判「是否已带秒」，幂等。
+- 点击消息时间：原生的 `checkDateMotionEvent` 只对导入转发响应；开启本功能后非导入消息也会
+  进入同一套坐标判定，但抬起时弹自己的 `HintView2`（不调用宿主 `didPressTime`，避免误弹
+  「导入」提示）。文本复用宿主 `LocaleController#formatPmSentDate` / `#formatPmEditedDate` /
+  `#formatPmFwdDate`（13.2.1 起都有），再用同包 `TimeTexts.injectSeconds` 把时分换成时分秒；
+  只在 `ChatActivity` 的默认 / 置顶 / 收藏模式生效，
+  其它模式或拿不到 `HintView2` 时退回 Toast / 不拦截。编辑时间隐藏（`edit_hide`）的消息仍会
+  显示 `edit_date`，与 Nagram 一致。
 - 时间文本来自别的时间源（编辑时间、转发原始时间对不上）时**不改**，原样返回。
 - `formatDateForBan` 修正了参考实现复用「加入频道」模板的 bug。
 - 资料页 ID：只显示 `ID: <id>`，位置/透明度跟随 `onlineTextView` 实时计算；折叠进操作栏或搜索态时隐藏。
@@ -193,7 +201,7 @@ RequestDelegate, int)`，对 `TL_auth_exportLoginToken` 记一行
 
 ## 7. 安装与开关
 
-45 个功能在 `features/GroupXxx.create()` 里登记；`Features.all()` 汇总后：
+46 个功能在 `features/GroupXxx.create()` 里登记；`Features.all()` 汇总后：
 - `TeleFuckModule` 逐个安装 Hook（每条独立 `try/catch`）；
 - 设置面板按 `group` 分 5 组自动生成开关（跳过 `hidden` 的项），无需为每个功能写 UI；
 - 分组标题可折叠/展开，数量显示在标题后。

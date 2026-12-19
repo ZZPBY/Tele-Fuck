@@ -9,11 +9,13 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.DialogsActivity;
+import org.telegram.ui.Cells.ChatMessageCell;
 
 import android.app.AppComponentFactory;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.os.ParcelFileDescriptor;
+import android.view.MotionEvent;
 
 import java.io.FileNotFoundException;
 import java.lang.reflect.Constructor;
@@ -73,6 +75,8 @@ public final class TeleFuckHarness {
         Method newsFeedAllowed = MessagesController.class.getDeclaredMethod("newsFeedAllowed");
         Method findDefaultDialogFilter = DialogsActivity.class.getDeclaredMethod(
                 "findDefaultDialogFilter");
+        Method checkDateMotionEvent = ChatMessageCell.class.getDeclaredMethod(
+                "checkDateMotionEvent", MotionEvent.class);
         Method putUser2 = MessagesController.class.getDeclaredMethod(
                 "putUser", TLRPC.User.class, boolean.class);
         Method putUser3 = MessagesController.class.getDeclaredMethod(
@@ -95,6 +99,7 @@ public final class TeleFuckHarness {
         checkHook(premiumFeaturesBlocked, "MessagesController#premiumFeaturesBlocked");
         checkHook(isSponsoredDisabled, "MessagesController#isSponsoredDisabled");
         checkHook(findDefaultDialogFilter, "DialogsActivity#findDefaultDialogFilter");
+        checkHook(checkDateMotionEvent, "ChatMessageCell#checkDateMotionEvent");
         checkHook(putUser2, "MessagesController#putUser(2)");
         checkHook(putUser3, "MessagesController#putUser(3)");
 

@@ -19,6 +19,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.tele.fuck.core.Version;
+import com.tele.fuck.features.Features;
 import com.tele.fuck.ui.ChangelogData;
 import com.tele.fuck.ui.EdgeToEdge;
 import com.tele.fuck.ui.TfGradientCard;
@@ -91,7 +92,8 @@ public class MainActivity extends Activity {
         title.setPadding(0, dp(4), 0, dp(3));
         block.addView(title, matchWrap());
 
-        TextView sub = text("Telegram 增强模块 · 45 项功能", 10.5f, UiTokens.regular(), t.text2);
+        TextView sub = text("Telegram 增强模块 · " + Features.all().size() + " 项功能",
+                10.5f, UiTokens.regular(), t.text2);
         block.addView(sub, matchWrap());
         head.addView(block, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -142,7 +144,8 @@ public class MainActivity extends Activity {
         top.addView(meta);
         inner.addView(top, matchWrap());
 
-        TextView title = text("45 项增强\n已准备就绪", 23.5f, UiTokens.bold(), t.heroInk);
+        TextView title = text(Features.all().size() + " 项增强\n已准备就绪",
+                23.5f, UiTokens.bold(), t.heroInk);
         title.setLineSpacing(0f, 1.2f);
         title.setPadding(0, dp(12), 0, 0);
         inner.addView(title, matchWrap());
@@ -198,7 +201,8 @@ public class MainActivity extends Activity {
         String[][] steps = new String[][]{
                 {"在 LSPosed 启用模块", "勾选 Telegram 的三个客户端与两个包名"},
                 {"强制停止后重新打开", "让模块在 Telegram 启动时注入"},
-                {"Telegram 设置 → Tele-Fuck", "按需打开 43 个开关，改完立即生效"}
+                {"Telegram 设置 → Tele-Fuck",
+                        "按需打开 " + Features.visible().size() + " 个开关，改完立即生效"}
         };
         for (int i = 0; i < steps.length; i++) {
             LinearLayout row = new LinearLayout(this);
