@@ -1,7 +1,8 @@
-# 功能明细（46 项 = 44 个可见开关 + 2 个隐藏能力）
+# 功能明细（47 项 = 44 个可见开关 + 3 个隐藏能力）
 
 每项一行：**锚点**是 Telegram 13.4.4 / 13.4.6 上实际 Hook 的位置（`类#方法`），
-**条数**是安装的锚点数量。所有 Hook 内部都用 `hooks.on(id)` 实时判断开关，关掉即等价原生行为。
+**条数**是安装的锚点数量。可开关的 Hook 内部都用 `hooks.on(id)` 实时判断开关，关掉即等价原生行为；
+强制开启的隐藏能力除外。
 
 > 版本：模块 13.4.6-2，支持 Telegram **13.2.1 – 13.4.6**（无混淆构建）。
 > 锚点存在性逐版本核对见 [`VERSION-SUPPORT.md`](VERSION-SUPPORT.md)。
@@ -139,9 +140,23 @@
 
 ---
 
-## 6. 二维码（2 项，默认开启、不在设置页显示）
+## 6. 隐藏能力（3 项，默认开启、不在设置页显示）
 
-这两项用 `Feature.hidden = true` 登记：仍然安装 Hook、也有偏好键与默认值，只是不占设置面板的一行。
+隐藏能力都用 `Feature.hidden = true` 登记：仍然安装 Hook、也有偏好键与默认值，只是不占设置面板的一行。
+
+### 6.1 禁止 Telegram 上传日志（1 项，强制开启）
+
+| 功能 | id | 默认 | 锚点 | 条数 |
+|---|---|---|---|---|
+| 禁止 Telegram 上传日志 | `disableTelegramUploadLogs` | 强制开（隐藏） | `ApplicationLoader#appCenterLog(Throwable)`、`AndroidUtilities#appCenterLog(Throwable)`、`ApplicationLoader#startAppCenter(Activity)`；类存在时另钩 `FirebaseCrashlytics#setCrashlyticsCollectionEnabled(boolean)`（强制改为 false）/ `#recordException(Throwable)` / `#log(String)`、`CrashlyticsCore#logException(Throwable)`、`Crashes#trackError(...)` 全部重载 | 3 + 可选 |
+
+- 对应参考实现 TAuxiliary 13.4.6.5 的 `DisableTelegramUploadCrashes`（`C1487`）：`hidden`、默认开启、从设置列表隐藏。
+  本模块更进一步：Hook 内不读取偏好，无法通过偏好关闭。
+- 只覆盖自动崩溃 / 异常上报；用户手动触发的「发送日志 / Share logs」是导出压缩包后交给系统分享，不在拦截范围。
+- 前 3 条是宿主锚点，已在 13.2.1 – 13.4.6 源码核对；Firebase / App Center 属于 Telegram 打包的第三方库，
+  类不存在时自动跳过，不计入宿主锚点统计（见 [`VERSION-SUPPORT.md`](VERSION-SUPPORT.md)）。
+
+### 6.2 二维码（2 项，默认开启）
 
 | 功能 | id | 默认 | 锚点 | 条数 |
 |---|---|---|---|---|
@@ -201,10 +216,23 @@ RequestDelegate, int)`，对 `TL_auth_exportLoginToken` 记一行
 
 ## 7. 安装与开关
 
-46 个功能在 `features/GroupXxx.create()` 里登记；`Features.all()` 汇总后：
+47 个功能在 `features/GroupXxx.create()` 里登记；`Features.all()` 汇总后：
 - `TeleFuckModule` 逐个安装 Hook（每条独立 `try/catch`）；
 - 设置面板按 `group` 分 5 组自动生成开关（跳过 `hidden` 的项），无需为每个功能写 UI；
 - 分组标题可折叠/展开，数量显示在标题后。
 
 加一个新功能的步骤：在对应 `impl/<组>/` 下写一个 `Feature` 子类 → 在 `GroupXxx.create()` 里 `new` 一行
 （不想让它出现在设置页就传 `hidden = true`）。
+
+---
+
+## 8. 首次加载免责声明（独立门禁，不计入功能数）
+
+`core/DisclaimerGate` 在安装阶段钩住 `LaunchActivity#onCreate(Bundle)` 与 `#onDestroy()`；首次进入
+Telegram 且宿主偏好里没有 `tf.disclaimer.accepted` 时，弹出自绘全屏声明页。用户必须手动输入
+`DisclaimerText.CONFIRM_PHRASE`（可复制后粘贴，比对时忽略空白、常见中英文标点和大小写），
+「同意并继续」才启用；弹窗不可取消，点「不同意并退出」会 `finishAffinity()`。确认后写入宿主
+`telefuck` 偏好，之后不再弹出；清除 Telegram 应用数据会重新要求确认。
+
+该门禁不进入 `Features` 列表，也没有设置开关；原文与归一化逻辑在 `core/DisclaimerText`，
+JVM 测试覆盖确认语匹配、功能清单数量与强制日志拦截。

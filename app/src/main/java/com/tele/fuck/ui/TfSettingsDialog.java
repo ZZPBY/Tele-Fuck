@@ -526,7 +526,8 @@ public final class TfSettingsDialog {
                 ? "将打开 " + supported + " 项可见功能"
                 + (supported < total ? "（另有 " + (total - supported) + " 项不支持当前 Telegram 版本，会跳过）" : "")
                 + "。\n\n这些功能会立即生效，可随时单独关闭。"
-                : "将关闭全部 " + total + " 项可见功能。\n\n不会影响两个默认开启的二维码能力。";
+                : "将关闭全部 " + total + " 项可见功能。\n\n不会影响三个默认开启的隐藏能力"
+                + "（两个二维码能力与强制开启的「禁止 Telegram 上传日志」）。";
         new AlertDialog.Builder(activity)
                 .setTitle(title)
                 .setMessage(message)
@@ -573,7 +574,8 @@ public final class TfSettingsDialog {
                 + (Version.hostString() == null ? "" : "\n当前宿主 " + Version.hostString())
                 + "\n\n" + Features.all().size() + " 项增强（"
                 + Features.visible().size() + " 个可见开关 + "
-                + (Features.all().size() - Features.visible().size()) + " 个二维码能力）"
+                + (Features.all().size() - Features.visible().size())
+                + " 个默认开启的隐藏能力，其中 1 项强制生效）"
                 + "\n所有可见功能默认关闭，修改立即生效。";
         new AlertDialog.Builder(activity)
                 .setTitle("关于 Tele-Fuck")

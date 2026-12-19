@@ -7,8 +7,13 @@ package org.telegram.messenger;
 public final class AndroidUtilities {
 
     public static int statusBarHeight = 24;
+    public static int appCenterLogCalls;
 
     public static String getCertificateSHA256Fingerprint() {
         return "REAL-APP-CERT-FINGERPRINT";
+    }
+
+    public static void appCenterLog(Throwable e) {
+        appCenterLogCalls++;
     }
 }

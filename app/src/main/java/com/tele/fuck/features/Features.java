@@ -65,9 +65,10 @@ public final class Features {
     /**
      * 实际生效的默认值。
      *
-     * <p>按需求：**所有可见功能默认关闭**；只有两个隐藏功能（登录页二维码、扫码支持选本地图片）
-     * 保持 {@code defaultOn = true} 强制开启。用户自己在开关面板里改过的值仍然优先
-     * （{@code Prefs} 里存了值就不会再看默认值）。</p>
+     * <p>按需求：**所有可见功能默认关闭**；三个隐藏功能（登录页二维码、扫码支持选本地图片、
+     * 强制拦截 Telegram 自动上传日志）保持 {@code defaultOn = true}。前两项在设置面板里
+     * 不显示开关，但 Hook 仍按偏好开关执行；最后一项是强制能力，Hook 不读取偏好。
+     * 用户自己在开关面板里改过的值仍然优先（{@code Prefs} 里存了值就不会再看默认值）。</p>
      */
     public static boolean defaultOn(Feature feature) {
         if (feature == null) {

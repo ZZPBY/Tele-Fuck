@@ -16,6 +16,11 @@
 > 每项一个开关，入口在 Telegram 设置里的「Tele-Fuck」一行。
 > 实现明细见 [`FEATURES.md`](FEATURES.md)，版本范围见 [`VERSION-SUPPORT.md`](VERSION-SUPPORT.md)。
 > 下表保留可行性分析阶段的结论，作为「为什么这么实现」的依据。
+>
+> **2026-12-19 追加（不在 41 项清单内）**：首次进入 Telegram 的免责声明门禁（`core/DisclaimerGate`，
+> 参考 TAuxiliary 的 `AppDisclaimer` 但改为必须手动输入确认语）与强制开启的「禁止 Telegram 上传日志」
+> （`disableTelegramUploadLogs`，参考 TAuxiliary 13.4.6.5 的 `C1487 DisableTelegramUploadCrashes`）。
+> 明细见 [`FEATURES.md`](FEATURES.md) §6.1 与 §8。
 
 | 结论 | 数量 | 含义 |
 |---|---|---|

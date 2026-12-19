@@ -3,17 +3,22 @@
 - **结论**：模块支持 **Telegram 13.2.1 – 13.4.6**（无混淆构建）。
 - **日期**：2026-12-12（2026-12-19 新增签名指纹锚点，在 HEAD 复核；同日新增
   `DialogsActivity#findDefaultDialogFilter` 锚点，已按源码核对 13.4.0 – 13.4.6；
-  另新增 `ChatMessageCell#checkDateMotionEvent` 锚点，已按源码核对 13.2.1 与 13.4.4 – 13.4.6）
-- **判据**：46 项功能（含 2 项隐藏的二维码能力）共用到 **125 个 Hook 锚点、涉及 46 个宿主类**（类 + 方法/字段）。
+  另新增 `ChatMessageCell#checkDateMotionEvent` 锚点，已按源码核对 13.2.1 与 13.4.4 – 13.4.6；
+  同日新增免责声明门禁的 `LaunchActivity#onCreate(Bundle)` / `#onDestroy()`，以及强制日志拦截的
+  `ApplicationLoader#appCenterLog(Throwable)` / `#startAppCenter(Activity)`、
+  `AndroidUtilities#appCenterLog(Throwable)`，5 条新锚点已按源码核对 13.2.1 – 13.4.6）
+- **判据**：47 项功能（含 2 项隐藏二维码 + 1 项强制日志拦截）与免责声明门禁共用到
+  **130 个 Hook 锚点、涉及 46 个宿主类**（类 + 方法/字段）。
   13.2.1 – 13.4.4 逐版本核对过锚点存在性；13.4.6 用官方源码 HEAD（`4a0740d`，update to 13.4.6 (7421)）
   逐锚点核对，**0 缺失**。2026-12-19 新增的 `AndroidUtilities#getCertificateSHA256Fingerprint`
-  只复核了 HEAD；它是 Telegram Android 多年的既有方法，更老版本未逐版本重跑。
+  只复核了 HEAD；它是 Telegram Android 多年的既有方法，更老版本未逐版本重跑。Firebase Crashlytics /
+  App Center 的可选锚点属于 Telegram 打包的第三方库，类不存在时自动跳过，不计入这 130 个宿主锚点。
 
 ## 1. 为什么下限是 13.2.1
 
 按「功能优先」定下限，而不是为了兼容老版本去砍功能或写脆弱的降级：
 
-- 当前 125 个锚点在 **13.2.1 及以后全部存在**（本轮新增的
+- 当前 130 个锚点在 **13.2.1 及以后全部存在**（本轮新增的
   `ChatMessageCell#checkDateMotionEvent` 已核对 13.2.1 与 13.4.4 – 13.4.6）；
 - 13.1.1 及更早**只差 1 个锚点**：`org.telegram.ui.Cells.ChatMessageCell#timeString`，
   它是「在对话中显示时间精确到秒」用的锚点（13.2.1 起才有）。
@@ -29,7 +34,7 @@
 核对方式（可复现，见 [`check-anchors.ps1`](../../.Tool/tools/check-anchors.ps1)）：
 
 1. 从模块源码里抽取所有 `hooks.method/anyMethod/hookAllMethods/hookAllConstructors/cls/field`
-   调用（含文件内 `static final String` 常量解析），得到 125 个唯一锚点、涉及 46 个类；
+   调用（含文件内 `static final String` 常量解析），得到 130 个唯一锚点、涉及 46 个类；
 2. 对每个版本跑一次 `git grep` 扫全树，取回每个锚点成员出现的行；
 3. 按「锚点所在类 → 源文件 → 该成员的匹配行」判定存在性。
 
@@ -57,11 +62,11 @@
 |---|---|
 | 锚点**存在性** | 13.2.1 – 13.4.6 全部逐版本核对（上表） |
 | 锚点**签名（重载参数）** | 在 **13.4.4 / 13.4.6** 逐条核对；13.2.1 – 13.4.3 只核对「类里存在同名成员」 |
-| 运行时行为 | 13.4.6 + Android 14 模拟器实机验证：模块加载、当轮 44/44 功能安装、设置页可用；本轮还实测了「隐藏『新闻』底栏」切换后底栏立即重排、「禁用 录音/拍摄 按钮」下发送按钮正常显示/长按。更早版本未逐项实机验证。每条锚点独立 `try/catch`，缺失只影响该功能 |
+| 运行时行为 | 13.4.6 + Android 14 实机验证（Redmi 25102RKBEC，Telegram web）：模块加载、**47/47 功能安装**、`disclaimer gate installed (2 anchors)`、`disableTelegramUploadLogs (3 anchors)`；首次启动免责声明（复制/粘贴确认语、同意、强停重开不再弹出、不同意并退出）实测通过。本轮未在真机构造真实崩溃上传，日志拦截各入口由 JVM 用例覆盖。更早版本未逐项实机验证。每条锚点独立 `try/catch`，缺失只影响该功能 |
 | 混淆构建 | 全部锚点失效，模块设计上只支持无混淆构建 |
 | 13.4.6 以上 | 未验证，运行时会尝试安装并记 warning |
 
-**为什么不把签名也逐版本对**：125 个锚点 × 十几个版本 ≈ 1500 组签名比对，其中绝大多数是
+**为什么不把签名也逐版本对**：130 个锚点 × 十几个版本 ≈ 1500 组签名比对，其中绝大多数是
 `hooks.anyMethod(类, 名字, 参数个数)` 这种按个数匹配的写法，本身对重载不敏感；
 真正按精确签名写的锚点集中在 13.4.4 / 13.4.6，已经逐条对过。如果以后要放宽到 13.2.x
 全量支持，再按需补签名级核对。

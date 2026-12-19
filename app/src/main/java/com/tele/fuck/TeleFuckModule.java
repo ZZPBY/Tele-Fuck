@@ -2,6 +2,7 @@ package com.tele.fuck;
 
 import android.util.Log;
 
+import com.tele.fuck.core.DisclaimerGate;
 import com.tele.fuck.core.Feature;
 import com.tele.fuck.core.Hooks;
 import com.tele.fuck.core.LogExport;
@@ -91,6 +92,13 @@ public final class TeleFuckModule extends XposedModule {
                     LogExport.install(hooks);
                 } catch (Throwable t) {
                     log(Log.WARN, TAG, "log export install failed: " + t);
+                }
+                // 0.6) 首次进入 Telegram 时的免责声明门禁（手动输入确认语后才允许继续）
+                try {
+                    int n = DisclaimerGate.install(hooks);
+                    mirror(Log.INFO, TAG, "disclaimer gate installed (" + n + " anchors)");
+                } catch (Throwable t) {
+                    mirror(Log.WARN, TAG, "disclaimer gate unavailable: " + t);
                 }
                 // 1) 设置入口（Telegram 设置列表里的一行 + 开关面板）
                 try {

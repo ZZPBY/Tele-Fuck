@@ -1,20 +1,29 @@
+import com.google.firebase.crashlytics.FirebaseCrashlytics;
+import com.google.firebase.crashlytics.internal.common.CrashlyticsCore;
 import com.tele.fuck.TeleFuckModule;
+import com.tele.fuck.core.DisclaimerText;
+import com.tele.fuck.core.Feature;
+import com.tele.fuck.features.Features;
+import com.tele.fuck.features.impl.message.DisableTelegramUploadLogs;
 
 import io.github.libxposed.api.XposedInterface;
 import io.github.libxposed.api.XposedModuleInterface;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ClassInitProbe;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.DialogsActivity;
+import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Cells.ChatMessageCell;
 
 import android.app.AppComponentFactory;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.os.ParcelFileDescriptor;
+import android.os.Bundle;
 import android.view.MotionEvent;
 
 import java.io.FileNotFoundException;
@@ -44,7 +53,7 @@ public final class TeleFuckHarness {
     private static int failed;
 
     /**
-     * 功能现在默认全关（只有两个隐藏的二维码功能默认开）。用例验证的是「开启后行为是否正确」，
+     * 功能现在默认全关（两个隐藏二维码 + 强制日志拦截默认开）。用例验证的是「开启后行为是否正确」，
      * 所以这里把默认值表整体改成 true，再让模块安装。
      */
     private static void enableAllFeaturesForTests() throws Throwable {
@@ -102,6 +111,113 @@ public final class TeleFuckHarness {
         checkHook(checkDateMotionEvent, "ChatMessageCell#checkDateMotionEvent");
         checkHook(putUser2, "MessagesController#putUser(2)");
         checkHook(putUser3, "MessagesController#putUser(3)");
+
+        // ------------------------------------------------ 功能清单 / 强制日志拦截
+        int hiddenCount = 0;
+        int hiddenDefaultOn = 0;
+        Feature forcedLogs = null;
+        for (Feature feature : Features.all()) {
+            if (feature.hidden) {
+                hiddenCount++;
+                if (Features.defaultOn(feature)) {
+                    hiddenDefaultOn++;
+                }
+            }
+            if (DisableTelegramUploadLogs.ID.equals(feature.id)) {
+                forcedLogs = feature;
+            }
+        }
+        check("47 features: 44 visible + 3 hidden",
+                Features.all().size() == 47 && Features.visible().size() == 44
+                        && hiddenCount == 3,
+                "all=" + Features.all().size() + " visible=" + Features.visible().size()
+                        + " hidden=" + hiddenCount);
+        check("3 hidden features default on", hiddenDefaultOn == 3,
+                "hiddenDefaultOn=" + hiddenDefaultOn);
+        check("forced log upload blocker is hidden and forced on",
+                forcedLogs != null && forcedLogs.hidden && Features.defaultOn(forcedLogs),
+                "feature=" + forcedLogs);
+
+        Method launchOnCreate = LaunchActivity.class.getDeclaredMethod("onCreate", Bundle.class);
+        Method launchOnDestroy = LaunchActivity.class.getDeclaredMethod("onDestroy");
+        Method appCenterLog = ApplicationLoader.class.getDeclaredMethod(
+                "appCenterLog", Throwable.class);
+        Method androidAppCenterLog = AndroidUtilities.class.getDeclaredMethod(
+                "appCenterLog", Throwable.class);
+        Method startAppCenter = ApplicationLoader.class.getDeclaredMethod(
+                "startAppCenter", android.app.Activity.class);
+        Method crashlyticsCollection = FirebaseCrashlytics.class.getDeclaredMethod(
+                "setCrashlyticsCollectionEnabled", boolean.class);
+        Method crashlyticsRecord = FirebaseCrashlytics.class.getDeclaredMethod(
+                "recordException", Throwable.class);
+        Method crashlyticsLog = FirebaseCrashlytics.class.getDeclaredMethod("log", String.class);
+        Method crashlyticsCoreLog = CrashlyticsCore.class.getDeclaredMethod(
+                "logException", Throwable.class);
+        checkHook(launchOnCreate, "LaunchActivity#onCreate(Bundle) / disclaimer");
+        checkHook(launchOnDestroy, "LaunchActivity#onDestroy() / disclaimer");
+        checkHook(appCenterLog, "ApplicationLoader#appCenterLog");
+        checkHook(androidAppCenterLog, "AndroidUtilities#appCenterLog");
+        checkHook(startAppCenter, "ApplicationLoader#startAppCenter");
+        checkHook(crashlyticsCollection, "FirebaseCrashlytics#setCrashlyticsCollectionEnabled");
+        checkHook(crashlyticsRecord, "FirebaseCrashlytics#recordException");
+        checkHook(crashlyticsLog, "FirebaseCrashlytics#log");
+        checkHook(crashlyticsCoreLog, "CrashlyticsCore#logException");
+
+        ApplicationLoader.appCenterLogCalls = 0;
+        AndroidUtilities.appCenterLogCalls = 0;
+        call(appCenterLog, null, new RuntimeException("test app center log"));
+        call(androidAppCenterLog, null, new RuntimeException("test app center log"));
+        check("ApplicationLoader#appCenterLog blocked",
+                ApplicationLoader.appCenterLogCalls == 0,
+                "calls=" + ApplicationLoader.appCenterLogCalls);
+        check("AndroidUtilities#appCenterLog blocked",
+                AndroidUtilities.appCenterLogCalls == 0,
+                "calls=" + AndroidUtilities.appCenterLogCalls);
+        com.tele.fuck.core.Prefs.setBoolean(DisableTelegramUploadLogs.ID, false);
+        call(appCenterLog, null, new RuntimeException("forced even if pref is off"));
+        check("forced log blocker ignores preference off",
+                ApplicationLoader.appCenterLogCalls == 0,
+                "calls=" + ApplicationLoader.appCenterLogCalls);
+        com.tele.fuck.core.Prefs.setBoolean(DisableTelegramUploadLogs.ID, true);
+
+        ApplicationLoader.startAppCenterCalls = 0;
+        call(startAppCenter, null, (Object) null);
+        check("ApplicationLoader#startAppCenter blocked",
+                ApplicationLoader.startAppCenterCalls == 0,
+                "calls=" + ApplicationLoader.startAppCenterCalls);
+
+        FirebaseCrashlytics crashlytics = FirebaseCrashlytics.getInstance();
+        FirebaseCrashlytics.collectionEnabled = true;
+        call(crashlyticsCollection, crashlytics, Boolean.TRUE);
+        check("Crashlytics collection forced off",
+                !FirebaseCrashlytics.collectionEnabled,
+                "enabled=" + FirebaseCrashlytics.collectionEnabled);
+        FirebaseCrashlytics.recordExceptionCalls = 0;
+        call(crashlyticsRecord, crashlytics, new RuntimeException("test crashlytics record"));
+        check("Crashlytics recordException blocked",
+                FirebaseCrashlytics.recordExceptionCalls == 0,
+                "calls=" + FirebaseCrashlytics.recordExceptionCalls);
+        FirebaseCrashlytics.logCalls = 0;
+        call(crashlyticsLog, crashlytics, "test breadcrumb");
+        check("Crashlytics log blocked",
+                FirebaseCrashlytics.logCalls == 0,
+                "calls=" + FirebaseCrashlytics.logCalls);
+
+        CrashlyticsCore crashlyticsCore = new CrashlyticsCore();
+        CrashlyticsCore.logExceptionCalls = 0;
+        call(crashlyticsCoreLog, crashlyticsCore, new RuntimeException("test core log"));
+        check("CrashlyticsCore#logException blocked",
+                CrashlyticsCore.logExceptionCalls == 0,
+                "calls=" + CrashlyticsCore.logExceptionCalls);
+
+        // ------------------------------------------------------ 免责声明文本 / 确认语
+        check("disclaimer body is detailed", DisclaimerText.BODY.length() > 1200,
+                "length=" + DisclaimerText.BODY.length());
+        check("disclaimer phrase accepts spaces and punctuation variants",
+                DisclaimerText.matches(" 我已完整阅读并理解上述全部免责声明, 自愿承担使用 Tele-Fuck 的全部风险与责任。 "),
+                "should match");
+        check("disclaimer phrase rejects short agreement",
+                !DisclaimerText.matches("我同意"), "must not match");
 
         // 公开 api_id 的服务端校验看 initConnection.params.data 里的证书指纹；
         // 模块必须把它替换成官方值，否则 auth.exportLoginToken 会报 API_ID_PUBLISHED_FLOOD。
