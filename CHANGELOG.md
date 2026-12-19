@@ -2,8 +2,8 @@
 
 ## 13.4.6-2
 
-- 修复二维码登录被 Telegram 以 `API_ID_PUBLISHED_FLOOD` 拒绝：现在可以用自己的 API ID / Hash。
-- 新增「自定义 API 凭据」：启动时替换 `BuildVars` 的 APP_ID / APP_HASH，手机号登录与扫码登录共用。
+- 修复二维码登录误报 `API_ID_PUBLISHED_FLOOD`：启动时上报官方签名证书指纹，内置 api_id 直接出码。
+- 保留「自定义 API 凭据」兜底：启动时替换 `BuildVars` 的 APP_ID / APP_HASH，手机号登录与扫码登录共用。
 - QR 登录失败时给出可操作的中文提示，并可就地填写 / 清除凭据；`api_hash` 不写日志。
 - 修复 QR 弹窗还没拿到二维码时显示「到期时间 0:00」和一块空白。
 - 导出请求的 `except_ids` 按参考实现填已登录账号，参数与参考版一致。

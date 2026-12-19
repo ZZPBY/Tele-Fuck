@@ -3,6 +3,7 @@ import com.tele.fuck.TeleFuckModule;
 import io.github.libxposed.api.XposedInterface;
 import io.github.libxposed.api.XposedModuleInterface;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ClassInitProbe;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
@@ -92,6 +93,17 @@ public final class TeleFuckHarness {
         checkHook(isSponsoredDisabled, "MessagesController#isSponsoredDisabled");
         checkHook(putUser2, "MessagesController#putUser(2)");
         checkHook(putUser3, "MessagesController#putUser(3)");
+
+        // 公开 api_id 的服务端校验看 initConnection.params.data 里的证书指纹；
+        // 模块必须把它替换成官方值，否则 auth.exportLoginToken 会报 API_ID_PUBLISHED_FLOOD。
+        Method certificateFingerprint = AndroidUtilities.class.getDeclaredMethod(
+                "getCertificateSHA256Fingerprint");
+        checkHook(certificateFingerprint, "AndroidUtilities#getCertificateSHA256Fingerprint");
+        Object officialFingerprint = call(certificateFingerprint, null);
+        check("cert fingerprint replaced with official Telegram value",
+                "49C1522548EBACD46CE322B6FD47F6092BB745D0F88082145CAF35E14DCC38E1"
+                        .equals(officialFingerprint),
+                "got=" + officialFingerprint);
 
         // ------------------------------------------- putUser: self flag path
         UserConfig config0 = UserConfig.getInstance(0);

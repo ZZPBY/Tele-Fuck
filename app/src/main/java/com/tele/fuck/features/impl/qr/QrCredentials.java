@@ -7,10 +7,11 @@ import com.tele.fuck.core.Prefs;
 /**
  * 「自定义 API 凭据」：用户自己的 {@code api_id} / {@code api_hash}。
  *
- * <p><b>为什么需要它</b>：官方/开源客户端编译时写死的 API ID 是公开凭据，Telegram 服务端对
- * {@code auth.exportLoginToken}（以及部分授权方法）直接回
- * {@code API_ID_PUBLISHED_FLOOD: This API id was published somewhere, you can't use it now.}
- * 官方文档给出的解决办法只有一个：到 my.telegram.org 用账号注册自己的应用，换掉这套凭据。</p>
+ * <p><b>为什么需要它</b>：官方/开源客户端编译时写死的 API ID 是公开凭据。2026-12-19 定位到的
+ * {@code API_ID_PUBLISHED_FLOOD} 根因是服务端校验 {@code initConnection.params.data} 里的签名证书
+ * 指纹：重签名 APK 的指纹对不上就被拒。主力修复见 {@code QrLogin} 的官方签名指纹 Hook；本类保留
+ * 作为兜底——服务端策略再变、或指纹 Hook 装不上时，用户仍可到 my.telegram.org 注册自己的应用，
+ * 换掉这套公开凭据。</p>
  *
  * <p>启用了自定义凭据时，模块在 {@code Application#onCreate} 里把宿主
  * {@code BuildVars.APP_ID / APP_HASH} 两个静态字段换掉——等价于「用自己的凭据重新打包」。

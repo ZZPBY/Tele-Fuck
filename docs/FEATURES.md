@@ -133,10 +133,10 @@
 
 | 功能 | id | 默认 | 锚点 | 条数 |
 |---|---|---|---|---|
-| 登录界面 QR 登录 | `qrLoginInLoginScreen` | 开（隐藏） | `LoginActivity#createView(Context)` / `#setPage(int,boolean,Bundle,boolean)` / `#onResume` / `#onPause` / `#onFragmentDestroy`、`ApplicationLoader#processUpdate(int,TLRPC$Update)`（收到 `TL_updateLoginToken` 时重新 export）、`Application#onCreate()`（启动时把自定义 api_id / api_hash 写进 `BuildVars`）；另有 1 条**运行时**锚点：宿主的 `ActionBarMenuOnItemClick#onItemClick(int)` | 7 + 1 |
+| 登录界面 QR 登录 | `qrLoginInLoginScreen` | 开（隐藏） | `LoginActivity#createView(Context)` / `#setPage(int,boolean,Bundle,boolean)` / `#onResume` / `#onPause` / `#onFragmentDestroy`、`ApplicationLoader#processUpdate(int,TLRPC$Update)`（收到 `TL_updateLoginToken` 时重新 export）、`MessagesController#processUpdateArray(...)`（备用更新入口）、`Application#onCreate()`（启动时把自定义 api_id / api_hash 写进 `BuildVars`）、`ConnectionsManager#sendRequest(TLObject,RequestDelegate,int)`（export probe 诊断）、`AndroidUtilities#getCertificateSHA256Fingerprint()`（替换为官方签名指纹，修复 `API_ID_PUBLISHED_FLOOD`）；另有 1 条**运行时**锚点：宿主的 `ActionBarMenuOnItemClick#onItemClick(int)` | 10 + 1 |
 | 扫码支持本地文件 | `qrScanFromLocalFile` | 开（隐藏） | `CameraScanActivity#createView(Context)`（before：`needGalleryButton=true`）、`CameraScanActivity#tryReadQr(byte[],Size,int,int,int,Bitmap)`（after：补回宿主在开启相册按钮后跳过的 `tg://login?token=` 校验） | 2 |
 
-**入口与弹窗（2026-12-06 对齐参考实现）**：登录页右上角 ⋮ 菜单里放「代理设置」「QR 登录」两项。
+**入口与弹窗（2026-12-06 对齐参考实现）**：登录页右上角 ⋮ 菜单里放「代理设置」「QR 登录」「导出日志」。
 13.4.4 的 `LoginActivity` 在 `createView` 里 `actionBar.setAddToContainer(false)` 且从不把它挂进布局，
 宿主登录页上**没有可见的 ActionBar**，所以模块先补挂一条透明/不可点击/无阴影的 ActionBar
 （避免挡住页面自己的返回箭头），再 `createMenu() → addItem(⋮) → addSubItem(...)`；
@@ -148,27 +148,31 @@
 
 **QR 登录的完整链路**（面板之外，纯运行时）：
 
-1. 登录页底部自绘一个「QR 登录」入口（只在手机号登录页显示，压在宿主数字键盘上方）；
-2. 点开 → `auth.exportLoginToken`（`api_id`/`api_hash` 取 `BuildVars`；配置了自定义凭据时，
-   这两个静态字段在启动时已被替换成用户自己的值，见下；`except_ids` 填本机已登录账号，
-   与参考实现一致）→ 拿到 `token` + `expires` →
-   `tg://login?token=<base64url>` → `TelegramQRCodeWriter.encode(512)` 生成二维码 → 自建 Dialog 显示；
-3. 每 3 秒 `auth.importLoginToken` 轮询；token 到期自动重新 export；
-4. 成功（响应带 `authorization`）→ 反射调宿主 `LoginActivity#onAuthSuccess(...)`，
-   由宿主自己走「存 user → 建会话 → 主界面」，模块不碰登录收尾逻辑；
-5. 响应带 `dc_id`（迁移）→ `setDefaultDatacenterId` 后在新 DC 重试一次；
-6. 开了两步验证（`SESSION_PASSWORD_NEEDED`）→ 只提示「请在已登录设备确认或改用手机号登录」，
-   **不实现 2FA**；
-7. `onPause` / `onFragmentDestroy` / 对话框关闭都会停轮询；所有异常只影响自己的 UI。
+1. 登录页右上角 ⋮ →「QR 登录」 → `auth.exportLoginToken`（`api_id`/`api_hash` 取 `BuildVars`；
+   配置自定义凭据时用用户自己的值；`except_ids` 填本机已登录账号；flags=27 与参考实现一致）；
+2. 拿到 `token` + `expires` → `tg://login?token=<base64url>` →
+   `TelegramQRCodeWriter.encode(768)` 生成二维码 → 自建 Dialog 显示；到期时间用宿主服务器时间
+   换算成 `elapsedRealtime` 倒计时；
+3. 服务器推 `updateLoginToken`（`ApplicationLoader#processUpdate` / `MessagesController#processUpdateArray`
+   两个入口都监听）→ 重新 export，拿到带 `authorization` 的成功响应；
+4. export/import 返回 `dc_id`（迁移）→ `setDefaultDatacenterId` 后重发 `auth.importLoginToken`（只试一次）；
+5. 成功 → 反射调宿主 `LoginActivity#onAuthSuccess(...)`，由宿主自己走「存 user → 建会话 → 主界面」；
+6. 开了两步验证（`SESSION_PASSWORD_NEEDED`）→ 自己发 `account.getPassword`，把序列化结果塞进 Bundle，
+   调宿主 `setPage(VIEW_PASSWORD, …)`，之后的 SRP / 密码输入 / 成功页都由宿主处理；
+7. token 到期 → 自动重新 export 刷新二维码（两次 export 至少间隔 20 秒，flood 冷却 120 秒）；
+   `onPause` / `onFragmentDestroy` / 对话框关闭都会停定时器；所有异常只影响自己的 UI。
 
-**API_ID_PUBLISHED_FLOOD（2026-12）**：`auth.exportLoginToken` 的 `api_id`/`api_hash` 不能用客户端
-内置的公开凭据，服务端会直接回 `API_ID_PUBLISHED_FLOOD: This API id was published somewhere,
-you can't use it now.`。模块的应对是「自定义 API 凭据」：QR 弹窗失败时出现「填入自己的 API ID / Hash」，
-把 `my.telegram.org` 注册的 App api_id / api_hash 存到 `Prefs` 的 `qrApiId` / `qrApiHash`；
-`Application#onCreate` 阶段（早于 `ConnectionsManager` 实例化）把它们写进
+**API_ID_PUBLISHED_FLOOD（2026-12-19 定位）**：`auth.exportLoginToken` 用宿主内置的 `BuildVars.APP_ID=4`。
+服务端除了 `api_id`/`api_hash`，还会看 `ConnectionsManager` 初始化时放进 `initConnection.params.data`
+的 `AndroidUtilities#getCertificateSHA256Fingerprint()`。开源构建 / 第三方重签名 APK 的证书指纹对不上，
+就会被回 `API_ID_PUBLISHED_FLOOD: This API id was published somewhere, you can't use it now.`。
+参考插件 TAuxiliary 把该指纹固定替换成官方 Telegram 签名证书的 SHA-256（`49C152…38E1`），所以参考版
+用内置 api_id 也能出码；本模块做同样处理（`QrLogin` 第 10 条锚点，`install()` 阶段即装好，早于
+`ConnectionsManager` 构造）。同时保留「自定义 API 凭据」作为兜底：QR 弹窗失败时出现
+「填入自己的 API ID / Hash」，把 `my.telegram.org` 注册的 App api_id / api_hash 存到 `Prefs` 的
+`qrApiId` / `qrApiHash`；`Application#onCreate` 阶段（早于 `ConnectionsManager` 实例化）把它们写进
 `BuildVars.APP_ID` / `APP_HASH`，这样连接 api_id、手机号 `auth.sendCode`、扫码 export 共用同一套凭据
-（等价于「用自己的凭据重新打包」）。没配置时保持原行为，失败提示改成可操作的中文；`api_hash`
-属于凭据，任何日志都不写。
+（等价于「用自己的凭据重新打包」）。`api_hash` 属于凭据，任何日志都不写。
 
 **导出请求诊断（`export probe`）**：模块 hook `ConnectionsManager#sendRequest(TLObject,
 RequestDelegate, int)`，对 `TL_auth_exportLoginToken` 记一行
@@ -179,8 +183,7 @@ RequestDelegate, int)`，对 `TL_auth_exportLoginToken` 记一行
 
 **频率控制（2026-12-13）**：二维码有效期用宿主的 `ConnectionsManager#getCurrentTime()`（服务器时间）
 和 `SystemClock.elapsedRealtime()` 计算，不用设备墙钟——设备时间不准时，服务端返回的 `expires`
-会算成负数，旧逻辑会按 5 秒兜底并每 5 秒重发一次 `exportLoginToken`，很容触发
-`API_ID_PUBLISHED_FLOOD`（参考实现用同一套服务器时间，所以不容易踩中）。同时：
+会算成负数，旧逻辑会按 5 秒兜底并每 5 秒重发一次 `exportLoginToken`，制造大量无效 export 请求。同时：
 自动重发 export 至少间隔 20 秒；命中 `API_ID_PUBLISHED_FLOOD` 后进入 120 秒冷却，
 冷却期内不再自动重发，提示「稍后再试」并保留手动凭据兜底。
 

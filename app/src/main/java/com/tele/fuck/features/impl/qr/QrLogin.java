@@ -75,17 +75,19 @@ import java.util.Set;
  *       {@code BuildVars}（见 {@link QrCredentials}），必须早于 {@code ConnectionsManager} 实例化。</li>
  * </ul>
  *
- * <p><b>api_id 与 API_ID_PUBLISHED_FLOOD（2026-12）</b>：{@code auth.exportLoginToken} 必须带
- * {@code api_id}/{@code api_hash}。客户端编译时内置的是公开凭据，Telegram 会直接回
- * {@code API_ID_PUBLISHED_FLOOD}（"This API id was published somewhere, you can't use it now."），
- * 客户端侧没有绕过手段：只能用 {@code my.telegram.org} 给自己的账号注册的凭据。模块允许用户
- * 在弹窗里就地填写（存 {@link Prefs}），启动时替换 {@code BuildVars.APP_ID / APP_HASH}；
- * 没配置时保持原来的行为，并在失败时给出可操作的提示而不是原始错误串。</p>
+ * <p><b>api_id 与 API_ID_PUBLISHED_FLOOD（2026-12-19 定位）</b>：{@code auth.exportLoginToken} 必须带
+ * {@code api_id}/{@code api_hash}。宿主内置的 {@code BuildVars.APP_ID} 是公开的 4，但服务端并不会
+ * 单凭 api_id 就拒绝：{@code ConnectionsManager} 初始化时会把
+ * {@code AndroidUtilities#getCertificateSHA256Fingerprint()} 放进 {@code initConnection.params.data}
+ * 上报，服务端用它校验客户端签名。开源构建 / 第三方重签名 APK 的证书指纹对不上，内置 api_id 的
+ * export 就会被回 {@code API_ID_PUBLISHED_FLOOD}。参考插件 TAuxiliary 的做法是把该指纹固定替换成
+ * 官方 Telegram 签名证书的 SHA-256（{@link #OFFICIAL_CERT_FINGERPRINT}），本模块同样处理；
+ * 此外保留「自定义 API 凭据」作为兜底（用户自己的 api_id/api_hash 写入 BuildVars）。</p>
  *
- * <p>二维码流程：export → 显示（768×768、EC=M、MARGIN=0、中心=应用图标）→ 每秒刷新「到期时间 m:ss」
- * → 每 3 秒 import 轮询（过期自动重新 export；每第 3 次轮询（≈9 秒）额外插一次 export，
- * 防止 updateLoginToken 没送到时也能拿到成功响应）→ 成功回调宿主 {@code onAuthSuccess}；
- * migrateTo 按 dc_id 尽力重发一次；SESSION_PASSWORD_NEEDED 只提示不实现 2FA。</p>
+ * <p>二维码流程：export → 显示（768×768、EC=M、MARGIN=0、中心用宿主自带 logo）→ 每秒刷新
+ * 「到期时间 m:ss」→ 等服务器推 {@code updateLoginToken} 后重新 export 拿 {@code authorization}
+ * （{@code dc_id} 迁移时按 dc_id 重发一次 import）→ 成功回调宿主 {@code onAuthSuccess}；
+ * {@code SESSION_PASSWORD_NEEDED} 时打开宿主自己的两步验证密码页。</p>
  */
 public final class QrLogin extends Feature {
 
@@ -123,6 +125,15 @@ public final class QrLogin extends Feature {
     private static final long FLOOD_COOLDOWN_MS = 120000L;
     /** 服务端 expires 与服务器时间之差异常（设备时钟被改）时的默认二维码有效期。 */
     private static final int DEFAULT_TOKEN_LIFETIME_SECONDS = 30;
+
+    /**
+     * 官方 Telegram Android 签名证书的 SHA-256（参考插件 TAuxiliary 对 {@code org.telegram.messenger*}
+     * 包返回的固定值）。{@code ConnectionsManager} 构造时会把
+     * {@code AndroidUtilities#getCertificateSHA256Fingerprint()} 的结果放进
+     * {@code initConnection.params.data} 发给服务端；服务端据此判断「公开 api_id 是否被官方客户端使用」。
+     */
+    private static final String OFFICIAL_CERT_FINGERPRINT =
+            "49C1522548EBACD46CE322B6FD47F6092BB745D0F88082145CAF35E14DCC38E1";
 
     private static final String TEXT_LOADING = "正在获取二维码…";
     private static final String TEXT_TWO_FACTOR =
@@ -162,6 +173,8 @@ public final class QrLogin extends Feature {
     private long lastExportElapsed;
     /** API_ID_PUBLISHED_FLOOD 冷却截止的设备开机时长。 */
     private long floodedUntilElapsed;
+    /** 官方签名指纹只记一次日志。 */
+    private boolean fingerprintLogged;
     private boolean pending;
     private long pendingSince;
     private boolean migrating;
@@ -332,10 +345,10 @@ public final class QrLogin extends Feature {
             // 拿不到就只能靠 processUpdate + 定时 export
         }
 
-        // 8) 自定义 API 凭据：宿主内置的 api_id 是公开凭据，auth.exportLoginToken 会被服务端
-        //    以 API_ID_PUBLISHED_FLOOD 拒绝。用户填了自己的凭据后，必须在 Application 起来时
+        // 8) 自定义 API 凭据（兜底）：用户填了自己的凭据后，必须在 Application 起来时
         //    （早于 ConnectionsManager 实例化）把 BuildVars 的静态字段换掉，连接 / 手机号登录 /
-        //    扫码 export 才会共用同一套凭据。没配置时这里什么都不做。
+        //    扫码 export 才会共用同一套凭据。内置 api_id 的校验问题由第 10 条签名指纹解决；
+        //    没配置时这里什么都不做。
         try {
             Method onCreate = hooks.method("android.app.Application", "onCreate");
             hooks.hook(onCreate, "tf." + ID + "/apiCredentials", chain -> {
@@ -378,6 +391,30 @@ public final class QrLogin extends Feature {
             count++;
         } catch (Throwable ignored) {
             // 没有这个锚点：少了对比手段，功能不受影响
+        }
+
+        // 10) 官方签名指纹：ConnectionsManager 构造时会把
+        //     AndroidUtilities#getCertificateSHA256Fingerprint() 的结果塞进 initConnection.params.data，
+        //     服务端用它对「公开 api_id」做客户端校验。开源构建 / 第三方重签名的证书指纹不是官方值，
+        //     内置 api_id=4 的 auth.exportLoginToken 就会被回 API_ID_PUBLISHED_FLOOD（参考插件同样是
+        //     靠伪造这个指纹才能用内置凭据出码）。这里按参考实现返回官方 Telegram 签名证书的 SHA-256。
+        //     该 Hook 在 install()（Application.onCreate 之前）装好，早于 ConnectionsManager 初始化。
+        try {
+            Method fingerprint = hooks.method("org.telegram.messenger.AndroidUtilities",
+                    "getCertificateSHA256Fingerprint");
+            hooks.hook(fingerprint, "tf." + ID + "/officialFingerprint", chain -> {
+                if (!hooks.on(ID)) {
+                    return chain.proceed();
+                }
+                if (!fingerprintLogged) {
+                    fingerprintLogged = true;
+                    Logs.i(QrSupport.TAG, "cert: 已替换为官方签名指纹（修复 API_ID_PUBLISHED_FLOOD）");
+                }
+                return OFFICIAL_CERT_FINGERPRINT;
+            });
+            count++;
+        } catch (Throwable ignored) {
+            // 拿不到锚点：只影响内置 api_id 通过服务端校验，自定义 API 凭据仍可用
         }
 
         return count;
@@ -1159,8 +1196,8 @@ public final class QrLogin extends Feature {
         card.addView(title, blockParams(0, QrSupport.dp(context, 6)));
 
         TextView description = new TextView(context);
-        description.setText("Telegram 会拒绝客户端内置的公开 API ID（API_ID_PUBLISHED_FLOOD）。"
-                + "请用你的账号在 my.telegram.org → API development tools 注册一个应用，"
+        description.setText("如果扫码仍被 Telegram 以 API_ID_PUBLISHED_FLOOD 拒绝，可以改用你自己的 API 凭据："
+                + "用你的账号在 my.telegram.org → API development tools 注册一个应用，"
                 + "把 App api_id 与 App api_hash 填到下面。保存后需要重启 Telegram 才会生效。");
         description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         description.setTextColor(grayColor);
