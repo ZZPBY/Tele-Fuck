@@ -7,6 +7,7 @@ import com.tele.fuck.features.impl.ui.HideInstantCamera;
 import com.tele.fuck.features.impl.ui.HighlightAdmin;
 import com.tele.fuck.features.impl.ui.NoActionVibration;
 import com.tele.fuck.features.impl.ui.NoSwipeReplyVibration;
+import com.tele.fuck.features.impl.ui.RemoveShowUnreadOption;
 import com.tele.fuck.features.impl.ui.ShowDownloadsButton;
 import com.tele.fuck.features.impl.ui.ShowMessageId;
 
@@ -26,6 +27,7 @@ public final class GroupUi {
                 new NoActionVibration(),
                 new HideInstantCamera(),
                 new HideAudioVideoButton(),
+                new RemoveShowUnreadOption(),
         };
     }
 }

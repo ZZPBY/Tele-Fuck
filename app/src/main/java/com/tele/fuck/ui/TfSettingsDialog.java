@@ -546,7 +546,7 @@ public final class TfSettingsDialog {
                 + "\n支持 Telegram " + Version.format(Version.MIN_SUPPORTED)
                 + " – " + Version.format(Version.MAX_TESTED)
                 + (Version.hostString() == null ? "" : "\n当前宿主 " + Version.hostString())
-                + "\n\n44 项增强（42 个可见开关 + 2 个二维码能力）"
+                + "\n\n45 项增强（43 个可见开关 + 2 个二维码能力）"
                 + "\n所有可见功能默认关闭，修改立即生效。";
         new AlertDialog.Builder(activity)
                 .setTitle("关于 Tele-Fuck")

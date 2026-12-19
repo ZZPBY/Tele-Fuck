@@ -1,9 +1,9 @@
-# 功能明细（44 项 = 42 个可见开关 + 2 个隐藏能力）
+# 功能明细（45 项 = 43 个可见开关 + 2 个隐藏能力）
 
 每项一行：**锚点**是 Telegram 13.4.4 / 13.4.6 上实际 Hook 的位置（`类#方法`），
 **条数**是安装的锚点数量。所有 Hook 内部都用 `hooks.on(id)` 实时判断开关，关掉即等价原生行为。
 
-> 版本：模块 13.4.6-1，支持 Telegram **13.2.1 – 13.4.6**（无混淆构建）。
+> 版本：模块 13.4.6-2，支持 Telegram **13.2.1 – 13.4.6**（无混淆构建）。
 > 锚点存在性逐版本核对见 [`VERSION-SUPPORT.md`](VERSION-SUPPORT.md)。
 
 ## 1. 解锁与媒体（`GROUP_UNLOCK`）
@@ -89,6 +89,7 @@
 | 操作中禁用振动 | `disableActionsVibrations` | 关 | `View#performHapticFeedback(int,int)`（只拦 `(3,2)` 点击反馈） | 1 |
 | 禁用即时相机 | `hideInstantCamera` | 开 | `ChatAttachAlertPhotoLayout` 5 参构造器（`needCamera=false`） | 1 |
 | 禁用 录音/拍摄 按钮 | `disableAudioVideoButton` | 关 | `ChatActivityEnterView` 5 参构造器（after：容器 alpha=0、吞触摸，**不动 visibility/尺寸**）、`#checkSendButton(boolean)` / `#updateRecordButton(Chat,UserFull)` / `#onResume`（after：重新同步）、`#getSendButton`（返回真实 `sendButton`） | 5 |
+| 去除「所有」长按菜单的「显示未读」 | `removeShowUnreadOption` | 关 | `DialogsActivity#findDefaultDialogFilter`（开启时返回 null，长按「所有」标签的菜单不再加入「显示未读」；13.4.0+，更早版本自动跳过） | 1 |
 
 **风险/边界**
 - 两条震动功能各自独立 hook id，共存不互斥；「滑动回复震动」覆盖聊天内左滑回复与会话列表下拉归档，
@@ -100,6 +101,9 @@
   发送按钮 z 序在上，可见时不受影响。也不要 `removeView`：宿主有两处
   `audioVideoButtonContainer.getParent().requestDisallowInterceptTouchEvent(true)`，会 NPE。
 - 禁止人数舍入：`1.2K` 全部变完整数字（阅读量/回复/投票也一起变），可能换行。
+- 去除「所有」长按菜单的「显示未读」：只影响长按「所有」标签的菜单（`findDefaultDialogFilter`
+  在宿主里只被这一处调用），其它文件夹标签的同类选项保持原生；若开启前已处于只看未读，
+  菜单里的「显示全部聊天」也会一并隐藏，可用标签下方的横幅退出该模式。
 
 ## 5. 发送与输入（`GROUP_INPUT`）
 
@@ -199,7 +203,7 @@ APK 装好即出二维码；公开仓库 / CI 构建没有这个类，行为回�
 
 ## 7. 安装与开关
 
-44 个功能在 `features/GroupXxx.create()` 里登记；`Features.all()` 汇总后：
+45 个功能在 `features/GroupXxx.create()` 里登记；`Features.all()` 汇总后：
 - `TeleFuckModule` 逐个安装 Hook（每条独立 `try/catch`）；
 - 设置面板按 `group` 分 5 组自动生成开关（跳过 `hidden` 的项），无需为每个功能写 UI；
 - 分组标题可折叠/展开，数量显示在标题后。

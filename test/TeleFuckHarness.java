@@ -8,6 +8,7 @@ import org.telegram.messenger.ClassInitProbe;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.DialogsActivity;
 
 import android.app.AppComponentFactory;
 import android.content.SharedPreferences;
@@ -70,6 +71,8 @@ public final class TeleFuckHarness {
         Method premiumFeaturesBlocked = MessagesController.class.getDeclaredMethod("premiumFeaturesBlocked");
         Method isSponsoredDisabled = MessagesController.class.getDeclaredMethod("isSponsoredDisabled");
         Method newsFeedAllowed = MessagesController.class.getDeclaredMethod("newsFeedAllowed");
+        Method findDefaultDialogFilter = DialogsActivity.class.getDeclaredMethod(
+                "findDefaultDialogFilter");
         Method putUser2 = MessagesController.class.getDeclaredMethod(
                 "putUser", TLRPC.User.class, boolean.class);
         Method putUser3 = MessagesController.class.getDeclaredMethod(
@@ -91,6 +94,7 @@ public final class TeleFuckHarness {
         checkHook(checkPremiumSelf, "UserConfig#checkPremiumSelf");
         checkHook(premiumFeaturesBlocked, "MessagesController#premiumFeaturesBlocked");
         checkHook(isSponsoredDisabled, "MessagesController#isSponsoredDisabled");
+        checkHook(findDefaultDialogFilter, "DialogsActivity#findDefaultDialogFilter");
         checkHook(putUser2, "MessagesController#putUser(2)");
         checkHook(putUser3, "MessagesController#putUser(3)");
 
@@ -148,6 +152,17 @@ public final class TeleFuckHarness {
                 Boolean.TRUE.equals(call(newsFeedAllowed, controller0)),
                 "expected TRUE");
         com.tele.fuck.core.Prefs.setBoolean("hideNewsTab", true);
+
+        // ------------------------- 去除「所有」长按菜单的「显示未读」
+        DialogsActivity dialogs = new DialogsActivity();
+        check("All tab menu: Show Unread hidden when switch on",
+                call(findDefaultDialogFilter, dialogs) == null,
+                "expected NULL");
+        com.tele.fuck.core.Prefs.setBoolean("removeShowUnreadOption", false);
+        check("All tab menu: Show Unread native when switch off",
+                call(findDefaultDialogFilter, dialogs) != null,
+                "expected a value");
+        com.tele.fuck.core.Prefs.setBoolean("removeShowUnreadOption", true);
 
         // ---------------------------------------- 二维码：自定义 API 凭据校验
         check("creds: valid api id", com.tele.fuck.features.impl.qr.QrCredentials.isValidApiId(1234567),
