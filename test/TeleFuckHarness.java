@@ -22,6 +22,7 @@ import org.telegram.ui.SettingsActivity;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
+import org.telegram.ui.Components.UniversalRecyclerView;
 
 import android.app.AppComponentFactory;
 import android.content.SharedPreferences;
@@ -303,8 +304,12 @@ public final class TeleFuckHarness {
                 "fillItems", ArrayList.class, UniversalAdapter.class);
         Method settingsClick = SettingsActivity.class.getDeclaredMethod(
                 "onClick", UItem.class, View.class, int.class, float.class, float.class);
+        Method bindSettingCell = SettingsActivity.SettingCell.Factory.class.getDeclaredMethod(
+                "bindView", View.class, UItem.class, boolean.class, UniversalAdapter.class,
+                UniversalRecyclerView.class);
         checkHook(fillItems, "SettingsActivity#fillItems");
         checkHook(settingsClick, "SettingsActivity#onClick");
+        checkHook(bindSettingCell, "SettingsActivity.SettingCell.Factory#bindView");
         SettingsActivity settings = new SettingsActivity();
         ArrayList<UItem> settingsItems = new ArrayList<>();
         UItem topShadow = new UItem(-1);

@@ -102,7 +102,7 @@ public final class TeleFuckModule extends XposedModule {
                 }
                 // 1) 设置入口（Telegram 设置列表里的一行 + 开关面板）
                 try {
-                    int n = SettingsEntry.install(hooks);
+                    int n = SettingsEntry.install(hooks, getModuleApplicationInfo());
                     mirror(Log.INFO, TAG, "settings entry installed (" + n + " anchors)");
                 } catch (Throwable t) {
                     mirror(Log.WARN, TAG, "settings entry unavailable: " + t);

@@ -4,6 +4,7 @@ import android.view.View;
 
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
+import org.telegram.ui.Components.UniversalRecyclerView;
 
 import java.util.ArrayList;
 
@@ -39,6 +40,10 @@ public class SettingsActivity {
             public static UItem of(int id, int iconColorTop, int iconColorBottom, int icon,
                                    CharSequence title, CharSequence subtitle) {
                 return of(id, iconColorTop, iconColorBottom, icon, title, subtitle, null);
+            }
+
+            public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter,
+                                 UniversalRecyclerView listView) {
             }
         }
     }

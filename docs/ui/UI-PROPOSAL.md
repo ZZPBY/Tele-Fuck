@@ -199,7 +199,7 @@
 4. **分组进度**：每组标题右侧/副标题显示 `8 项 · 3 项已开启`；折叠时也保留进度。
 5. **批量操作**：全部开启 / 全部关闭要**二次确认**（41 项全开不是小事）；导出日志保留。
 6. **版本门槛**：`feature.versionOk() == false` 的行显示为 disabled，并在副标题后加“需要 Telegram ≥ x.y”；不静默隐藏，避免用户以为功能丢了。
-7. **入口行（2026-12-19 更新）**：Telegram 设置里的 `Tele-Fuck` 行改为复用宿主 `SettingsActivity.SettingCell.Factory`，和原生选项一样显示「紫蓝渐变圆角图标（纸飞机）+ 名称 + 一句简介」，并固定在资料卡后的第一位；不再使用 `TextSettingsCell` 与右侧开启计数。
+7. **入口行（2026-12-19 更新）**：Telegram 设置里的 `Tele-Fuck` 行改为复用宿主 `SettingsActivity.SettingCell.Factory`，和原生选项一样显示「模块 App 图标 + 名称 + 一句简介」，并固定在资料卡后的第一位；不再使用 `TextSettingsCell` 与右侧开启计数。
 8. **隐藏项说明**：二维码两项默认开启但不在面板显示；可在 App 的“兼容性/说明”里提一句，不需要在设置页加行。
 
 ### 4.2 插件 App
@@ -313,7 +313,7 @@
 | `TfAppHome` | 插件 App 的头部/主卡/快捷入口/信息卡（供 `MainActivity` 组合） |
 | `TfChangelog` | 更新日志时间线（供 `ChangelogActivity`） |
 
-`SettingsEntry`：用宿主 `SettingCell.Factory.of(...)` 生成同款「图标 + 标题 + 简介」行，插在设置列表第一位；旧版 `asSettingsCell` 仅作兜底。
+`SettingsEntry`：用宿主 `SettingCell.Factory.of(...)` 生成同款「图标 + 标题 + 简介」行，插在设置列表第一位，并在 `bindView` 后把图标换成模块 App 图标；旧版 `asSettingsCell` 仅作兜底。
 
 ### 6.2 结构示意
 
@@ -451,8 +451,9 @@ Dialog(window fullscreen, transparent)
 - **GitHub 图标**：App 里用 `</>` 代码图标代替 GitHub 猫，避免手绘复杂路径；语义不变。
 - **底部操作条**：实现为普通底栏（不覆盖列表），比样式稿的悬浮条更稳、更好点按。
 - **默认状态**：41 项默认全关，所以首次打开摘要显示 `0 / 41`；样式稿里的 `12 / 41` 只是示意。
-- **设置面板不能使用插件 drawable**：宿主进程拿不到模块资源，图标全部改为 Canvas 手绘。
-- **设置入口行（2026-12-19）**：由 `TextSettingsCell` 改为宿主原生 `SettingCell.Factory` 样式（图标 + 名称 + 简介），放在资料卡后的第一位；右侧不再显示「已开启 N / 44」。
+- **设置面板图标仍为 Canvas 手绘**：不依赖模块 drawable；只有 Telegram 设置入口行会通过模块 `ApplicationInfo` 读取 App 图标，加载失败时回退到宿主的纸飞机图标。
+- **设置入口行（2026-12-19）**：由 `TextSettingsCell` 改为宿主原生 `SettingCell.Factory` 样式（模块 App 图标 + 名称 + 简介），放在资料卡后的第一位；右侧不再显示「已开启 N / 44」。
+- **App 右上角设置（2026-12-19）**：在 GitHub 说明图标右侧新增齿轮「设置」，可隐藏说明图标；偏好写入模块 App 自己的 SharedPreferences，只影响 App 首页。
 - **未实机验证**：本次没有设备；JVM 测试与构建通过，但设置页/App 的真实渲染还需在 Telegram 里打开确认。
 
 ---

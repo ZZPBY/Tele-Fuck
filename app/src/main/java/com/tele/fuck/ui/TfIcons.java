@@ -28,6 +28,7 @@ public final class TfIcons {
     public static final int CHECK = 13;
     public static final int CLOSE = 14;
     public static final int CODE = 15;
+    public static final int GEAR = 16;
 
     private TfIcons() {
     }
@@ -183,6 +184,17 @@ public final class TfIcons {
                 path.moveTo(13.5f, 4f);
                 path.lineTo(10.5f, 20f);
                 canvas.drawPath(path, stroke);
+                break;
+            case GEAR:
+                RectF tooth = new RectF(10.6f, 2.4f, 13.4f, 6f);
+                for (int i = 0; i < 8; i++) {
+                    canvas.save();
+                    canvas.rotate(i * 45f, 12f, 12f);
+                    canvas.drawRoundRect(tooth, 1.1f, 1.1f, stroke);
+                    canvas.restore();
+                }
+                canvas.drawCircle(12f, 12f, 6.2f, stroke);
+                canvas.drawCircle(12f, 12f, 2.5f, stroke);
                 break;
             default:
                 break;

@@ -20,6 +20,7 @@ import android.widget.Toast;
 
 import com.tele.fuck.core.Version;
 import com.tele.fuck.features.Features;
+import com.tele.fuck.ui.AppSettingsDialog;
 import com.tele.fuck.ui.ChangelogData;
 import com.tele.fuck.ui.EdgeToEdge;
 import com.tele.fuck.ui.TfGradientCard;
@@ -40,6 +41,7 @@ public class MainActivity extends Activity {
     private UiTokens t;
     private ScrollView scroll;
     private View stepsCard;
+    private View docsButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,6 +67,7 @@ public class MainActivity extends Activity {
         buildCompat(root);
         buildFooter(root);
 
+        applyDocsVisibility();
         setContentView(scroll);
         EdgeToEdge.apply(this, scroll, t);
     }
@@ -98,19 +101,30 @@ public class MainActivity extends Activity {
         head.addView(block, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        FrameLayout github = new FrameLayout(this);
-        github.setBackground(t.rippleWrap(t.roundStroke(t.surface, t.divider, 19f, 1f),
-                t.press(), 19f));
-        github.setElevation(dp(1));
-        github.setContentDescription("GitHub 仓库");
-        TfIconView githubIcon = icon(TfIcons.CODE, t.text2, 17);
-        github.addView(githubIcon, new FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER));
-        github.setOnClickListener(v -> openGithub());
+        docsButton = headerButton(TfIcons.CODE, "GitHub 仓库", v -> openGithub());
         LinearLayout.LayoutParams ghParams = new LinearLayout.LayoutParams(dp(38), dp(38));
         ghParams.topMargin = dp(4);
-        head.addView(github, ghParams);
+        head.addView(docsButton, ghParams);
+
+        FrameLayout settings = headerButton(TfIcons.GEAR, "设置", v -> openSettings());
+        LinearLayout.LayoutParams settingsParams = new LinearLayout.LayoutParams(dp(38), dp(38));
+        settingsParams.topMargin = dp(4);
+        settingsParams.leftMargin = dp(7);
+        head.addView(settings, settingsParams);
 
         root.addView(head, matchWrap());
+    }
+
+    private FrameLayout headerButton(int iconId, String description, View.OnClickListener click) {
+        FrameLayout button = new FrameLayout(this);
+        button.setBackground(t.rippleWrap(t.roundStroke(t.surface, t.divider, 19f, 1f),
+                t.press(), 19f));
+        button.setElevation(dp(1));
+        button.setContentDescription(description);
+        TfIconView iconView = icon(iconId, t.text2, 17);
+        button.addView(iconView, new FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER));
+        button.setOnClickListener(click);
+        return button;
     }
 
     private void buildHero(LinearLayout root) {
@@ -462,6 +476,16 @@ public class MainActivity extends Activity {
             startActivity(new Intent(this, ChangelogActivity.class));
         } catch (Throwable t) {
             toast("更新日志打不开：" + t);
+        }
+    }
+
+    private void openSettings() {
+        AppSettingsDialog.show(this, t, this::applyDocsVisibility);
+    }
+
+    private void applyDocsVisibility() {
+        if (docsButton != null) {
+            docsButton.setVisibility(AppSettingsDialog.hideDocsIcon(this) ? View.GONE : View.VISIBLE);
         }
     }
 

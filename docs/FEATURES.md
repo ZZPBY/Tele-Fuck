@@ -220,7 +220,7 @@ RequestDelegate, int)`，对 `TL_auth_exportLoginToken` 记一行
 - `TeleFuckModule` 逐个安装 Hook（每条独立 `try/catch`）；
 - 设置面板按 `group` 分 5 组自动生成开关（跳过 `hidden` 的项），无需为每个功能写 UI；
 - 分组标题可折叠/展开，数量显示在标题后。
-- 设置入口由 `SettingsEntry` 在 `SettingsActivity#fillItems` 后插入：复用宿主 `SettingCell.Factory.of(...)` 生成与原生选项一致的「圆角图标 + 名称 + 简介」行，固定在资料卡后的第一位；点击仍经 `SettingsActivity#onClick` 打开面板。
+- 设置入口由 `SettingsEntry` 在 `SettingsActivity#fillItems` 后插入：复用宿主 `SettingCell.Factory.of(...)` 生成与原生选项一致的「图标 + 名称 + 简介」行，固定在资料卡后的第一位；`SettingCell.Factory#bindView` 后再把图标替换为模块 App 图标（通过模块 `ApplicationInfo` 的资源读取），点击仍经 `SettingsActivity#onClick` 打开面板。
 
 加一个新功能的步骤：在对应 `impl/<组>/` 下写一个 `Feature` 子类 → 在 `GroupXxx.create()` 里 `new` 一行
 （不想让它出现在设置页就传 `hidden = true`）。
